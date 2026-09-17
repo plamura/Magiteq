@@ -1,5 +1,7 @@
 """Loopback-only adult walkthrough. Run: python3 start.py. No third-party packages."""
 import argparse
+import os
+import getpass
 import hmac
 import json
 import secrets
@@ -10,6 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from world import World, WorldError
+from voice import Voice
 
 
 class App:
@@ -82,6 +85,7 @@ class App:
         if type(body['revision']) is not int:
             raise WorldError('invalid_request')
         schemas = {
+            'place_piece': {'room','name','piece','color','x','y'}, 'position': {'id','x','y'}, 'water': {'id'},
             'place': {'room', 'name'}, 'move': {'id', 'room'}, 'rename': {'id', 'name'},
             'remove': {'id'}, 'private': {'id', 'value'}, 'protect': {'id', 'value'},
             'invite': {'room', 'guest'}, 'revoke': {'room', 'guest'},
@@ -92,7 +96,9 @@ class App:
             raise WorldError('invalid_request')
         # Shapes validated before passing arguments to the core; model/caller cannot choose actor.
         for key, value in args.items():
-            if key == 'value':
+            if key in ('x','y'):
+                if type(value) is not int: raise WorldError('invalid_request')
+            elif key == 'value':
                 if type(value) is not bool:
                     raise WorldError('invalid_request')
             elif not isinstance(value, str) or len(value) > 500:
@@ -123,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
-        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(payload)
 
@@ -145,6 +151,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         if not self.guard(api=parsed.path.startswith('/api/')):
             return
+        if parsed.path == '/api/voice/status':
+            self.reply(200, {'available': bool(self.server.voice.key)})
+            return
         if parsed.path == '/api/state':
             q = parse_qs(parsed.query)
             try:
@@ -152,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             except WorldError as error:
                 self.reply(400, {'error': str(error)})
             return
-        files = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+        files = {'/play.js': ('play.js','text/javascript'), '/voice.js': ('voice.js','text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
                  '/style.css': ('style.css', 'text/css')}
         if parsed.path not in files:
             self.reply(404, {'error': 'not_found'})
@@ -163,17 +172,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.guard(api=True):
             return
-        if self.path != '/api/command':
+        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop'):
             self.reply(404, {'error': 'not_found'})
             return
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 8192:
+            if not 0 < length <= 32768:
                 raise ValueError()
             if self.headers.get('Content-Type') != 'application/json':
                 raise ValueError()
             body = json.loads(self.rfile.read(length))
-            self.reply(200, self.server.app.command(body))
+            if not isinstance(body,dict): raise ValueError()
+            operation = self.server.app.command if self.path == '/api/command' else getattr(self.server.voice,self.path.rsplit('/',1)[1])
+            self.reply(200, operation(body))
         except (ValueError, TypeError, KeyError):
             self.reply(400, {'error': 'invalid_request'})
         except WorldError as error:
@@ -184,11 +195,14 @@ def main():
     p = argparse.ArgumentParser(description='Primer: local adult world walkthrough')
     p.add_argument('--port', type=int, default=8765)
     p.add_argument('--state-dir', type=Path, default=Path(__file__).parent / 'local-data')
+    p.add_argument('--voice', action='store_true', help='Enable adult voice trial; prompt for key securely if needed')
     p.add_argument('--no-browser', action='store_true')
     args = p.parse_args()
+    voice_key = (os.environ.get('OPENAI_API_KEY') or getpass.getpass('OpenAI API key (hidden): ')) if args.voice else ''
     app = App(args.state_dir)
     server = HTTPServer(('127.0.0.1', args.port), Handler)
     server.app, server.secret = app, secrets.token_urlsafe(32)
+    server.voice = Voice(app, voice_key)
     server.timeout = 10
     url = f'http://127.0.0.1:{server.server_port}/#key={server.secret}'
     print(url, flush=True)
