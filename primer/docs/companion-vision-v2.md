@@ -8,6 +8,9 @@ early interface experiment. It is not the target product.
 
 ## Confirmed direction
 - Relationship is central; stories and learning are optional parts of it.
+- Lumi contributes personally meaningful interests and invitations, asks direct caring questions,
+  and avoids default assistant-style menus. Respecting refusal does not mean withdrawing attention.
+- Founder preference: same-gender companion, explicitly configured without inference from speech or interests.
 - Natural, emotionally attuned, interruptible voice conversation is essential.
 - Italian and English from the outset; room for more languages.
 - Persistent, selective memory and understanding operating tactfully in the background.
@@ -66,6 +69,9 @@ Lumi may propose freely; changing shared work requires consent to a specific act
 Memory fields: ID, profile ID, type, content, source event, uncertainty, visibility,
 created/updated times, expiry/review time, status.
 Types: stated preference, shared event, open project, commitment, protected boundary, tentative interpretation.
+Speculative explanations of distress remain transient unless a separately justified, authorized memory
+purpose exists; never promote an unverified explanation to fact. A declined disclosure sets a boundary.
+Care can influence considerate actions without hidden tests, repeated probing or invented personal history.
 Lumi's factual account of its activities must cite actual event IDs internally.
 Fictional origin lore is tagged as fiction, never mixed with activity evidence.
 Sensitive disclosures are not automatically persisted as preferences or personality traits.
@@ -107,5 +113,7 @@ must match actual backend access controls. Serious-risk policy remains explicit 
 - Wizard invitation refusal honored; unrelated memories absent from its supplied context.
 - Correction/deletion works across summaries; profiles do not leak data.
 - No invented independent activities and no pressure to return.
+- Audition includes spontaneous sharing, a direct caring question, refusal without repeated probing,
+  and support that does not assert a guessed cause. Gender configuration and IT/EN agreement verified.
 - Actual cost ledger and application usage ceilings tested.
 No completion claim based only on a polished interface or a prompt simulation.
