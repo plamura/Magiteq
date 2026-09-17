@@ -1,0 +1,42 @@
+PRIMER — VISIBLE WORLD / MONDO VISIBILE
+
+ENGLISH
+1. Extract this whole folder. Keep its files together.
+2. Open a terminal in this folder and run:
+       python3 start.py
+   On Windows, if needed: py start.py
+3. Your browser should open automatically. Otherwise open the complete link printed in the terminal.
+4. Leave the terminal running while you explore. Press Ctrl+C in it to stop.
+
+Try this:
+- Enter Your house. Add a fictional object, then make it private.
+- Invite Lumi. Open “Check privacy” and select Lumi: the private object is absent.
+- Switch the view back to You. Make the object visible and check Lumi's view again.
+- Try “Leave this for me”, allow Lumi to edit, then try a Lumi edit: it is rejected.
+- Return to the Garden and summon the Wizard. Share one fictional notebook entry.
+- Enter Lumi's house through the explicitly rehearsed invitation.
+- Stop and restart: your objects and notes remain; invitations end.
+
+This is an adult-operated local test, not a child-ready app. Characters and invitations are
+rehearsed using buttons. There is no live voice or AI. Do not enter real children's information.
+The local link gives control of the demo: keep it private. Do not expose the server to the Internet.
+Python 3 is required; no extra Python packages are needed. Node.js is only needed for optional UI tests.
+If the default port is busy, use: python3 start.py --port 0
+Data stays in local-data/garden.db. To reset, stop the program and remove the local-data folder.
+Removing that folder deletes this demo's stored world and notes; it is not forensic secure erasure.
+
+ITALIANO
+1. Estrai tutta la cartella. Tieni insieme i file.
+2. Apri un terminale nella cartella ed esegui:
+       python3 start.py
+   Su Windows, se necessario: py start.py
+3. Il browser dovrebbe aprirsi da solo. Altrimenti apri il collegamento completo stampato nel terminale.
+4. Lascia aperto il terminale mentre provi il mondo. Premi Ctrl+C per fermare il programma.
+
+Prova a entrare nella tua casa, aggiungere un oggetto inventato e renderlo privato. Invita Lumi,
+poi apri “Controlla la privacy” e scegli Lumi: l'oggetto privato non compare.
+Torna alla vista “Tu” per modificare gli oggetti. Prova le protezioni, gli inviti e il taccuino.
+Gli oggetti e gli appunti restano dopo il riavvio; gli inviti terminano.
+
+È una prova locale per adulti: nessuna voce o AI dal vivo. I personaggi sono azionati da te.
+Non inserire informazioni reali sui bambini e non condividere il collegamento locale.
