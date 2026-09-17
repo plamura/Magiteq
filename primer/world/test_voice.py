@@ -47,4 +47,34 @@ class VoiceTests(unittest.TestCase):
  def test_upstream_errors_redacted(self):
   with patch('voice.urllib.request.urlopen',side_effect=RuntimeError('secret test-key')):
    with self.assertRaisesRegex(WorldError,'^voice_connection_failed$'):self.voice.start({'sdp':'v=0','lang':'en','voice':'cedar','adult':True,'build':False})
+
+ def test_proposal_requires_review_and_survives_restart_only_when_kept(self):
+  self.start(False)
+  result=self.tool('propose_memory',{'text':'Fictional Alex likes spiral towers.'})
+  self.assertFalse(result['saved']);self.assertEqual(self.voice.notes()['saved'],[])
+  self.voice.stop({'session':self.session})
+  self.assertEqual(len(self.voice.notes()['pending']),1)
+  self.voice.review({'id':result['id'],'action':'keep','text':'Fictional Alex likes round towers.'})
+  self.assertEqual(self.voice.notes()['pending'],[])
+  other=Voice(self.app,'test-key')
+  self.assertEqual(other.notes()['saved'][0]['text'],'Fictional Alex likes round towers.')
+  self.voice=other;self.start()
+  self.voice.review({'id':result['id'],'action':'forget','text':''})
+  self.assertEqual(other.notes()['saved'],[])
+ def test_memory_tool_cannot_directly_keep_and_is_bounded(self):
+  self.start(False)
+  with self.assertRaises(WorldError):self.tool('keep',{'text':'no'})
+  for i in range(2):self.tool('propose_memory',{'text':'Fictional preference '+str(i)},str(i))
+  with self.assertRaisesRegex(WorldError,'voice_limit'):self.tool('propose_memory',{'text':'third'},'third')
+ def test_next_prompt_uses_only_approved_continuity(self):
+  self.start();r=self.tool('propose_memory',{'text':'Fictional Alex likes towers.'})
+  self.voice.review({'id':r['id'],'action':'keep','text':'Fictional Alex likes towers.'})
+  response=MagicMock();response.__enter__.return_value.read.return_value=b'v=0'
+  with patch('voice.urllib.request.urlopen',return_value=response) as upstream:
+   self.voice.start({'sdp':'v=0','lang':'en','voice':'marin','adult':True,'build':False})
+   payload=upstream.call_args.args[0].data.decode()
+   self.assertIn('Fictional Alex likes towers.',payload)
+   self.assertIn('semantic_vad',payload)
+   self.assertNotIn('Start with a brief invitation to build',payload)
+
 if __name__=='__main__':unittest.main()
