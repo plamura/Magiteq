@@ -1,3 +1,34 @@
+# Evolving continuity and noisy-room mode — current update
+
+## Upgrade without losing your existing memories
+
+Stop the old program. Extract this package into a new folder. Copy the **local-data** folder from the previous demo folder into the new folder before launching it. This preserves the existing database and approved notes. Keep the old folder as a backup. Do not share either database.
+
+Run `python3 start.py --voice --port 0`, enter the key locally, and use the newly opened browser tab.
+
+## Try it
+
+1. Enable **Memoria automatica / Automatic memory** before starting voice. This allows Lumi to save and update short summaries of volunteered, fictional, non-sensitive project details without a Keep click for each note. Garden build consent remains separate. With this option off, existing context is still read, but automatic writes are denied.
+2. Describe an invented project in stages: its purpose, design, constraints, a decision, then a correction. Lumi is instructed to update the same topic, preserving relevant earlier details. The summaries and open questions are visible under the memory panel, where you can correct or forget them.
+3. End voice and start a second meeting. Project summaries, approved notes and the count of earlier meetings are included in the initial model instructions **before** the first response. Lumi is instructed to choose a relevant detail herself and avoid repeating her introduction.
+4. In noise, enable **Ambiente rumoroso / Noisy room** before starting. The microphone initially sends silence. Tap **Apri microfono per parlare / Open microphone to speak**, speak, then **Spegni microfono / Mute microphone**. This is a manual microphone gate, not speaker identification or background-voice separation. Noise can still enter while the microphone is open. The browser may continue displaying microphone capture permission while the audio track is muted; ending voice stops the tracks.
+
+## What is real and what remains provisional
+
+- Topic summaries persist in the same SQLite database. Updates use versions: a stale update fails rather than silently replacing newer information. Adult correction and deletion end the current voice session first in the UI.
+- The briefing contains all currently stored topics (maximum 12, each up to 2,000 summary characters and 400 characters of open questions), ordered by update time. Lumi selects relevance from that bounded context; this is not a separate semantic search system. A read_context tool can refresh it during conversation.
+- The meeting count advances once per session when the browser reports audio playback starting. Failed connection attempts do not count. It does not prove a full conversation happened, does not reconstruct older meetings, and can be reset in the review panel.
+- Automatic summaries are model-generated interpretations of volunteered information, not verified facts or verbatim quotations. They can omit or misinterpret details. The model is instructed to avoid sensitive data and inferred psychology, but this is not a production data classifier. Continue using fictional adult trial data only.
+- This is one local test profile. No speaker recognition, sibling separation, background planning or comprehensive relationship history is implemented. Shared intentions and project decisions can be summarized; a complete ledger of every exchange is not stored.
+- No audio or transcript archive is added. Summaries are shared with the voice provider in subsequent sessions. Disabling automatic memory prevents new writes; use Forget to remove stored material from future context. Deletion cannot retract context already delivered to the provider.
+- The five-minute voice limit and existing API charges still apply. This update adds no separate summarization API call; memory tool calls and richer context may still increase voice-session token usage.
+
+42 Python tests pass, including opt-in enforcement, project updates, stale versions, real database reopen, correction/deletion, meeting-count idempotency and pre-connection briefing. Existing DOM and syntax checks pass. A new mocked voice-UI test verifies opt-in forwarding, initially muted noisy-room capture, microphone toggling, playback notification and track cleanup (run `node check_voice.cjs`). Live recall quality, proactive greetings and noisy-room microphone behaviour have not yet been tested in a real browser by the developer. Model compliance with conversation instructions remains a live evaluation question.
+
+The following sections document earlier milestones; the current behaviour above supersedes their memory descriptions.
+
+---
+
 # First meeting and returning to Lumi — update
 
 This version makes conversation central. Lumi introduces herself, follows what you say, shares her own fictional preferences, and has an aspiration to understand a windmill. She should not automatically turn the meeting into a building lesson. Her fictional background does not establish real offscreen experiences.
