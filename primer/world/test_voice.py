@@ -77,4 +77,44 @@ class VoiceTests(unittest.TestCase):
    self.assertIn('semantic_vad',payload)
    self.assertNotIn('Start with a brief invitation to build',payload)
 
+
+ def test_automatic_memory_requires_separate_opt_in(self):
+  self.start(True)
+  with self.assertRaisesRegex(WorldError,'memory_disabled'):
+   self.tool('update_context',{'topic':'tower','summary':'Fictional tower','open_question':'','version':0})
+  self.voice.sessions[self.session]['automatic_memory']=True
+  result=self.tool('update_context',{'topic':'tower','summary':'Fictional tower','open_question':'roof?','version':0})
+  self.assertTrue(result['confirmed'])
+ def test_project_updates_preserve_one_record_and_detect_stale_writes(self):
+  self.start();self.voice.sessions[self.session]['automatic_memory']=True
+  args={'topic':'Tower','summary':'Round tower.','open_question':'roof?','version':0}
+  self.tool('update_context',args)
+  self.tool('update_context',{**args,'summary':'Round tower with a blue roof.','open_question':'door?','version':1},'two')
+  data=self.tool('read_context',{},'read')
+  self.assertEqual(len(data['topics']),1);self.assertEqual(data['topics'][0]['version'],2)
+  with self.assertRaisesRegex(WorldError,'memory_version_conflict'):self.tool('update_context',args,'stale')
+ def test_meeting_count_is_not_connection_count(self):
+  self.start();self.assertEqual(self.voice.context()['previous_meetings'],0)
+  for _ in range(3):self.voice.met({'session':self.session})
+  self.assertEqual(self.voice.context()['previous_meetings'],1)
+  self.voice.stop({'session':self.session})
+  with self.assertRaisesRegex(WorldError,'voice_expired'):self.voice.met({'session':self.session})
+ def test_context_survives_database_reopen_and_can_be_corrected_or_forgotten(self):
+  self.voice.update_context({'topic':'tower','summary':'Round tower','open_question':'roof?','version':0})
+  self.app.world.close();self.app=App(Path(self.tmp.name));self.voice=Voice(self.app,'test-key')
+  self.assertEqual(self.voice.context()['topics'][0]['summary'],'Round tower')
+  self.voice.review({'id':'tower','action':'edit_topic','text':'Square tower'})
+  self.assertEqual(self.voice.context()['topics'][0]['summary'],'Square tower')
+  self.voice.review({'id':'tower','action':'forget_topic','text':''})
+  self.assertEqual(self.voice.context()['topics'],[])
+ def test_briefing_exists_before_upstream_negotiation(self):
+  self.start();self.voice.met({'session':self.session})
+  self.voice.update_context({'topic':'tower','summary':'Round tower','open_question':'roof?','version':0})
+  response=MagicMock();response.__enter__.return_value.read.return_value=b'v=0'
+  with patch('voice.urllib.request.urlopen',return_value=response) as upstream:
+   self.voice.start({'sdp':'v=0','lang':'en','voice':'marin','adult':True,'build':False,'automatic_memory':True})
+   payload=upstream.call_args.args[0].data.decode()
+   self.assertIn('Round tower',payload);self.assertIn('previous_meetings',payload)
+   self.assertIn('do NOT introduce yourself again',payload)
+
 if __name__=='__main__':unittest.main()
