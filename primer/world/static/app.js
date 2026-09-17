@@ -14,9 +14,9 @@ function status(code,error=false){state.status={code,error};paintStatus();}
 function paintStatus(){const n=$('status');n.replaceChildren();n.className=state.status?.error?'error':'';if(state.status)n.append(el('span',t(state.status.code)));if(state.pending&&state.view==='child')n.append(button(t('retry'),()=>send(state.pending)));}
 function lock(value){state.busy=value;document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=value);}
 async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok)throw new Error(data.error||'error');return data;}
-let expiryTimer;
-async function load(){try{const incoming=await api('/api/state?room='+state.room+'&view='+state.view);const unchanged=JSON.stringify(incoming)===JSON.stringify(state.data);state.data=incoming;clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{state.data=null;status('session_expired',true);render();},Math.max(0,state.data.expires_at*1000-Date.now()));if(!unchanged)render();}catch(error){state.data=null;render();throw error;}}
-async function refresh(){if(state.busy)return;lock(true);try{await load();}catch(e){status(e.message in texts.it?e.message:'offline',true);}finally{lock(false);}}
+let expiryTimer,querySerial=0;
+async function load(){const serial=++querySerial;const room=state.room,view=state.view;try{const incoming=await api('/api/state?room='+room+'&view='+view);if(serial!==querySerial||room!==state.room||view!==state.view||document.hidden)return;const unchanged=JSON.stringify(incoming)===JSON.stringify(state.data);state.data=incoming;clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{state.data=null;status('session_expired',true);render();},Math.max(0,state.data.expires_at*1000-Date.now()));if(!unchanged)render();}catch(error){if(serial!==querySerial)return;state.data=null;render();throw error;}}
+async function refresh(background=false){if(state.busy)return;if(!background)lock(true);try{await load();}catch(e){status(e.message in texts.it?e.message:'offline',true);}finally{if(!background)lock(false);}}
 async function command(action,args){if(state.busy||!state.data||state.view!=='child')return false;return send({action,args,request_id:crypto.randomUUID(),revision:state.data.revision});}
 async function send(body){if(state.busy||state.view!=='child')return false;lock(true);let success=false;try{await api('/api/command',body);success=true;state.pending=null;status(body.action==='invite'&&body.args.guest==='wizard'?'wizardEntrance':'saved');await load();}catch(e){const known=e.message in texts.it;state.pending=known||success?null:body;status(known?e.message:'offline',true);state.data=null;render();if(known){try{await load();}catch{}}}finally{lock(false);paintStatus();}return success;}
 function render(){
@@ -69,5 +69,5 @@ $('add-form').addEventListener('submit',async e=>{e.preventDefault();if(await co
 $('memory-form').addEventListener('submit',async e=>{e.preventDefault();if(await command('remember',{text:$('memory-text').value}))$('memory-text').value='';});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){state.data=null;render();}else if(key)refresh();});
 window.addEventListener('focus',()=>{if(key){state.data=null;render();refresh();}});
-setInterval(()=>{if(key&&!document.hidden&&!state.busy)refresh();},5000);
+setInterval(()=>{if(key&&!document.hidden&&!state.busy)refresh(true);},5000);
 render();if(key)refresh();else{status('missingKey',true);lock(true);$('language').disabled=false;}
