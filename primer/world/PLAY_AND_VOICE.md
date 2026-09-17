@@ -1,3 +1,31 @@
+# First meeting and returning to Lumi — update
+
+This version makes conversation central. Lumi introduces herself, follows what you say, shares her own fictional preferences, and has an aspiration to understand a windmill. She should not automatically turn the meeting into a building lesson. Her fictional background does not establish real offscreen experiences.
+
+## Try two meetings
+
+1. Launch `python3 start.py --voice --port 0` and use the new browser tab.
+2. Use headphones for this trial if available. Meet Lumi as an invented adult test character; mention a non-sensitive interest and let the conversation wander. Try a thoughtful pause, a disagreement, and a change of topic.
+3. End voice. Open **Memories for next time / Ricordi per il prossimo incontro**. Lumi may have proposed up to two short notes. Correct and keep one that matters, or discard it. No proposal means there is nothing to save: the model chooses whether to call the tool.
+4. Start another conversation. Lumi receives the approved notes and should refer to a relevant detail naturally, without reciting a profile or pretending to remember more.
+5. **Forget** removes a saved note from future sessions. Reviewing a note during voice ends that conversation first, so a later meeting uses fresh context.
+
+This is one adult test profile per database, not multiple child profiles. Approved notes persist locally and are explicitly shared with the voice provider at every subsequent connection. Unapproved suggestions stay only in server memory and disappear on a new connection or program restart. The adult review panel is a prototype evaluation control, not the intended final child experience. No transcript or audio is saved by the app. Provider retention is a separate matter; deleting a note cannot retract data already sent.
+
+## Speech changes and diagnosis
+
+Microphone capture requests echo cancellation and noise suppression. Semantic turn detection with low eagerness gives the speaker more time to finish. It still allows interruption and is not a guaranteed fix for echo or connection faults. The five-minute ending now has its own visible message.
+
+**Voice diagnostics** displays counts of detected speech starts and cancelled responses, the last response status, and the ending/connection reason. It contains no key, audio or transcript. If a cutoff happens, note whether the cancellation count increased and whether the connection ended. This helps distinguish interruption detection from connection trouble; it cannot by itself prove the cause.
+
+37 Python tests and existing DOM/syntax checks pass. New tests cover proposal review, correction, bounded suggestions, forgetting, and next-session prompt inclusion. The revised voice, timing and personality have not been live-tested by the developer. The existing voice transport did work in Piero's first trial, but sounded impersonal and sometimes cut off.
+
+Acceptance for this milestone: an engaging five-minute conversation with no requirement to build; natural reciprocal sharing; a relevant callback in the next meeting; respect for correction/refusal; no invented offscreen activities. These are live evaluation goals, not claims proved by automated tests.
+
+Decision: keep Marin/Cedar as audition voices for now; personality/prosody instructions changed, but no custom voice or gender configuration has been added. Official turn-taking reference: [OpenAI VAD documentation](https://developers.openai.com/api/docs/guides/realtime-vad).
+
+---
+
 # Playable Garden + optional Lumi voice
 
 ## Start playing
@@ -45,7 +73,7 @@ Per la voce, ferma il programma e avvia `python3 start.py --voice`. Inserisci la
 - The voice model is `gpt-realtime-2.1`; Marin and Cedar are audition options, not a completed gender/personality design.
 - Lumi receives only its visible Garden and explicitly shared notes at connection time. Tool results use Lumi's permissions, not the adult inspection view. Dialogue claims about successful actions are instructed to follow confirmed receipts.
 - Audio and captions are not saved by this application. The provider receives audio and supplied context; this is not a promise of zero provider retention. Removing sharing does not erase context already sent into an ongoing conversation: end voice before revising sensitive test notes.
-- Persistent memory currently means objects and selectively shared notes. There is no automatic friendship-memory extraction, background life, Minecraft integration, or live Wizard conversation.
+- Persistent memory currently means objects and selectively shared notes. Model-proposed continuity notes now require adult review; there is no background life, Minecraft integration, or live Wizard conversation.
 - 34 Python tests pass, including mocked upstream negotiation, opt-in checks, action ownership, idempotency and permission expiry. Existing DOM checks and JavaScript syntax checks pass.
 - Browser layout, actual microphone capture/playback, latency, pronunciation, model tool behaviour and interruption timing have **not** been tested end to end. No paid call was made during development. Test on a desktop browser first; this is not an Android release.
 
