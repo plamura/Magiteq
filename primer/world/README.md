@@ -1,6 +1,9 @@
 # Shared-world core: Garden and two houses
 
-This is working local engine code, not a new visual demo or live voice companion.
+The engine now has a connected bilingual local interface. See [Start here](START_HERE.txt) and
+[Visible-world walkthrough](WALKTHROUGH.md). Live voice is not implemented yet.
+
+The remaining sections describe the core engine milestone.
 It implements the next provider-independent foundation from the companion specification.
 No paid service, network call, microphone, AI model or deployment is involved.
 
