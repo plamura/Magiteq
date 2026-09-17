@@ -1,20 +1,27 @@
 # Primer by Magiteq
-An evolving multilingual companion for children's stories, play, curiosity and guided learning.
+A multilingual virtual companion with natural voice, selective memory, real shared activities and a persistent relationship.
 
-## Start here
-- [Product plan](docs/product-plan.md)
-- [Budget and delivery](docs/budget-and-delivery.md)
-- [First prototype](docs/first-prototype.md)
+## Current direction
+Read [Companion vision v0.2](docs/companion-vision-v2.md) first. It supersedes the earlier story-centred and text-first assumptions.
+
+- [Lumi and Wizard character proposal](docs/character-proposal-v1.md): identity, voice direction and Italian/English audition scripts.
+- [Voice-provider feasibility](docs/voice-provider-feasibility.md): verified starting points, unresolved eligibility and setup sequence.
+- [Existing clickable story demo](demo/README.md): early scripted interface experiment.
 - [Team working agreement](AGENTS.md)
+- Earlier context: [original product plan](docs/product-plan.md), [budget](docs/budget-and-delivery.md), [first demo scope](docs/first-prototype.md).
 
 ## Status — 17 September 2026
-Planning foundation only. No app, live AI service, billing, deployment or child pilot exists yet.
-Italian and English are the initial complete languages; architecture must support additional languages.
-Ages 7–10 is a provisional design assumption, awaiting founder confirmation.
-Piero and AI agents are the initial team. Edgardo may join later.
+Implemented: offline Italian/English clickable story demo, with logic checks.
+Specified, not implemented: live voice, persistent garden, memory/commitments, Wizard handoff.
+No live AI service, paid usage, deployment, Android package or child pilot.
+Prototype layout/device review remains outstanding; see demo/README.md.
+Ages 7–10 remains provisional. Piero and agents initially; Edgardo may join later.
+Monthly budget ceiling: €500. No new spending activated.
 
-## First milestone
-A no-API-cost, interactive demonstration of meeting a companion and creating a short story in Italian or English.
-This validates navigation, language switching and tone. It does not validate live conversation or lasting engagement.
+## Next milestone
+Review Lumi's proposed character, then implement the provider-independent shared garden and memory/commitment engine.
+Integrate live voice for adult trials after secure account setup and configuration checks.
+The target experience is meeting, creating together, and returning to a world and relationship that persist.
+Activities remain optional: the participant can simply talk.
 
-The existing company README remains the entry point for Magiteq generally.
+All changes remain in review branches until merged. The company README is preserved.
