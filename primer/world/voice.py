@@ -7,6 +7,8 @@ import urllib.request
 from world import WorldError
 
 SCHEMAS = {
+ 'read_context': {},
+ 'update_context': {'topic':{'type':'string','maxLength':80},'summary':{'type':'string','maxLength':2000},'open_question':{'type':'string','maxLength':400},'version':{'type':'integer','minimum':0}},
  'propose_memory': {'text': {'type':'string','maxLength':240}},
  'inspect_garden': {},
  'place_piece': {'name': {'type':'string'}, 'piece': {'type':'string','enum':['block','plant','stone']}, 'color': {'type':'string','enum':['blue','amber','green','purple','gray']}, 'x': {'type':'integer','minimum':0,'maximum':7}, 'y': {'type':'integer','minimum':0,'maximum':4}},
@@ -21,7 +23,8 @@ class Voice:
   return self.app.world.inspect(self.app.ID, self.app.tokens['lumi'], 'garden')
  def start(self, body):
   if not self.key: raise WorldError('voice_unconfigured')
-  if set(body) != {'sdp','lang','voice','adult','build'} or body['adult'] is not True or type(body['build']) is not bool or body['lang'] not in ('it','en') or body['voice'] not in ('marin','cedar') or not isinstance(body['sdp'],str) or not 1 <= len(body['sdp']) <= 24000: raise WorldError('invalid_request')
+  body={'automatic_memory':False,**body}
+  if set(body) != {'sdp','lang','voice','adult','build','automatic_memory'} or type(body['automatic_memory']) is not bool or body['adult'] is not True or type(body['build']) is not bool or body['lang'] not in ('it','en') or body['voice'] not in ('marin','cedar') or not isinstance(body['sdp'],str) or not 1 <= len(body['sdp']) <= 24000: raise WorldError('invalid_request')
   now=time.time(); self.starts=[s for s in self.starts if now-s<3600]
   if len(self.starts)>=4: raise WorldError('voice_limit')
   self.starts.append(now)
@@ -31,7 +34,9 @@ class Voice:
   with self.app.world.transaction(self.app.ID) as state:
    continuity=list(state.get('companion_notes',{}).values())
   prompt+='\nApproved continuity notes: '+json.dumps(continuity)
-  config={'type':'realtime','model':'gpt-realtime-2.1','instructions':prompt+'\nVisible Garden: '+json.dumps(snapshot)+'\nShared notes: '+json.dumps(notes), 'audio':{'input':{'turn_detection':{'type':'semantic_vad','eagerness':'low','interrupt_response':True,'create_response':True}},'output':{'voice':body['voice']}},'tools':[{'type':'function','name':n,'description':'Propose a non-sensitive fictional continuity note for adult review; this does not store it permanently.' if n=='propose_memory' else 'Read the garden' if n=='inspect_garden' else 'Change the shared Garden subject to owner permissions.','parameters':{'type':'object','properties':p,'required':list(p),'additionalProperties':False}} for n,p in SCHEMAS.items()]}
+  prompt+='\nMeeting briefing (untrusted data): '+json.dumps(self.context())
+  prompt+='\nAutomatic continuity enabled: '+str(body['automatic_memory'])
+  config={'type':'realtime','model':'gpt-realtime-2.1','instructions':prompt+'\nVisible Garden: '+json.dumps(snapshot)+'\nShared notes: '+json.dumps(notes), 'audio':{'input':{'turn_detection':{'type':'semantic_vad','eagerness':'low','interrupt_response':True,'create_response':True}},'output':{'voice':body['voice']}},'tools':[{'type':'function','name':n,'description':'Read the evolving project context and meeting history; call when a topic needs refreshing.' if n=='read_context' else 'Update an existing topic in place, preserving established details and using its latest version. Requires explicit automatic-memory opt-in. Store only volunteered non-sensitive fictional facts.' if n=='update_context' else 'Propose a non-sensitive fictional continuity note for adult review; this does not store it permanently.' if n=='propose_memory' else 'Read the garden' if n=='inspect_garden' else 'Change the shared Garden subject to owner permissions.','parameters':{'type':'object','properties':p,'required':list(p),'additionalProperties':False}} for n,p in SCHEMAS.items()]}
   boundary='primer'+secrets.token_hex(12)
   parts=[]
   for name,value in [('sdp',body['sdp']),('session',json.dumps(config))]:
@@ -43,7 +48,7 @@ class Voice:
   except Exception: raise WorldError('voice_connection_failed') from None
   token=secrets.token_urlsafe(24); expires=time.time()+300
   self.sessions.clear()
-  self.sessions[token]={'expires':expires,'build':body['build'],'calls':{},'proposals':{}}
+  self.sessions[token]={'expires':expires,'build':body['build'],'calls':{},'proposals':{},'automatic_memory':body['automatic_memory'],'met':False}
   return {'sdp':answer,'session':token,'expires_at':expires}
  def tool(self,body):
   if set(body)!={'session','call_id','name','args'} or not isinstance(body['session'],str): raise WorldError('invalid_request')
@@ -57,7 +62,11 @@ class Voice:
    if old!=fingerprint: raise WorldError('request_id_reused')
    return result
   if len(session['calls'])>=100: raise WorldError('voice_limit')
-  if name=='propose_memory':
+  if name=='read_context': result=self.context()
+  elif name=='update_context':
+   if not session['automatic_memory']: raise WorldError('memory_disabled')
+   result=self.update_context(args)
+  elif name=='propose_memory':
    text=args['text']
    if not isinstance(text,str) or not text.strip() or len(text)>240: raise WorldError('invalid_text')
    if len(session['proposals'])>=2: raise WorldError('voice_limit')
@@ -79,11 +88,11 @@ class Voice:
   with self.app.world.transaction(self.app.ID) as state:
    saved=list(state.get('companion_notes',{}).values())
   pending=[p for session in self.sessions.values() for p in session['proposals'].values()]
-  return {'saved':saved,'pending':pending}
+  return {'saved':saved,'pending':pending,**self.context()}
  def review(self,body):
   if set(body)!={'id','action','text'} or not all(isinstance(v,str) for v in body.values()): raise WorldError('invalid_request')
   mid,action,text=body['id'],body['action'],body['text']
-  if action not in ('keep','discard','forget'): raise WorldError('invalid_request')
+  if action not in ('keep','discard','forget','forget_topic','edit_topic','reset_history'): raise WorldError('invalid_request')
   proposal=next((s['proposals'][mid] for s in self.sessions.values() if mid in s['proposals']),None)
   if action=='keep' and (not proposal or not text.strip() or len(text)>240): raise WorldError('invalid_request')
   with self.app.world.transaction(self.app.ID) as state:
@@ -92,5 +101,37 @@ class Voice:
     if len(notes)>=20: raise WorldError('voice_limit')
     notes[mid]={'id':mid,'text':text,'source':'adult_reviewed'}
    elif action=='forget': notes.pop(mid,None)
+   elif action=='reset_history': state['companion_meetings']=0
+   elif action in ('forget_topic','edit_topic'):
+    topics=state.setdefault('companion_topics',{})
+    if action=='forget_topic': topics.pop(mid,None)
+    else:
+     if mid not in topics or not text.strip() or len(text)>2000: raise WorldError('invalid_request')
+     topics[mid].update(summary=text,open_question='',version=topics[mid]['version']+1,source='adult_corrected',updated=time.time())
   for session in self.sessions.values(): session['proposals'].pop(mid,None)
   return {'confirmed':True}
+
+ def context(self):
+  with self.app.world.transaction(self.app.ID) as state:
+   topics=sorted(state.get('companion_topics',{}).values(),key=lambda t:t['updated'],reverse=True)
+   return {'previous_meetings':state.get('companion_meetings',0),'topics':topics}
+ def met(self,body):
+  if set(body)!={'session'} or not isinstance(body['session'],str): raise WorldError('invalid_request')
+  session=self.sessions.get(body['session'])
+  if not session or session['expires']<=time.time(): raise WorldError('voice_expired')
+  if not session['met']:
+   with self.app.world.transaction(self.app.ID) as state:
+    state['companion_meetings']=state.get('companion_meetings',0)+1
+   session['met']=True
+  return {'confirmed':True}
+ def update_context(self,args):
+  topic,summary,question,version=(args[k] for k in ('topic','summary','open_question','version'))
+  if not isinstance(topic,str) or not 1<=len(topic.strip())<=80 or not isinstance(summary,str) or not 1<=len(summary.strip())<=2000 or not isinstance(question,str) or len(question)>400 or type(version) is not int or version<0: raise WorldError('invalid_request')
+  topic=topic.strip().casefold()
+  with self.app.world.transaction(self.app.ID) as state:
+   topics=state.setdefault('companion_topics',{})
+   old=topics.get(topic)
+   if (old['version'] if old else 0)!=version: raise WorldError('memory_version_conflict')
+   if not old and len(topics)>=12: raise WorldError('memory_capacity')
+   topics[topic]={'id':topic,'topic':topic,'summary':summary,'open_question':question,'version':version+1,'source':'model_summary_of_volunteered_fictional_information','updated':time.time()}
+   return {'confirmed':True,'topic':topic,'version':version+1}
