@@ -1,0 +1,79 @@
+# Shared-world core: Garden and two houses
+
+This is working local engine code, not a new visual demo or live voice companion.
+It implements the next provider-independent foundation from the companion specification.
+No paid service, network call, microphone, AI model or deployment is involved.
+
+## World design
+
+- **Garden:** shared space for Lumi and the participant. Objects retain their own owner.
+- **Child's house:** private by default; the child can invite Lumi or summon the Wizard.
+- **Lumi's house:** distinct from the Garden; Lumi can invite the participant to visit.
+- **Wizard:** no permanent presence; room access requires a summons/invitation. The later UI may
+  depict a humorous, skippable arrival, adapted to the conversation and reduced-motion preferences.
+- **Objects:** named keepsakes/projects can be placed, renamed, moved or removed by their owners.
+  Private objects remain hidden from visitors. Protection prevents collaborators changing an
+  unfinished project even when they have edit permission.
+- **Memories:** explicitly saved notes, separately owned and selectively shared for a session.
+  They are not inferred emotions, a transcript archive, or a complete friendship-memory system.
+
+Inviting someone into a house does not grant editing rights or reveal private memories.
+Invitations end when the host or guest session ends or expires (one-hour initial lifetime).
+A new visit requires a new invitation. Explicit revocation withdraws that owner's edit and
+memory grants to the visitor, including grants made from another session of the same owner.
+Lumi may visit without being allowed to change anything. Cross-room object relocation requires its owner.
+
+## Run the checks
+
+Python 3 standard library only. From this directory:
+
+```sh
+python -m unittest -v
+```
+
+Twelve tests passed in the development environment, including real SQLite reopen/persistence,
+cross-world isolation, private objects, revoked/expired invitations, protected projects,
+scoped Wizard memory, forgotten notes, duplicate commands, stale revisions and rollback.
+An independent agent review found two permission edge cases; both were fixed and covered by tests.
+
+## Engine contract
+
+1. Create a world with `World.create(world_id)`.
+2. A **trusted application server** starts a session for child, lumi or wizard.
+3. `inspect` returns only permitted room objects. `recall` returns only owned or explicitly shared notes.
+4. `command` requires a session token, request ID and expected world revision.
+5. A successful command returns `confirmed`, `event_id` and the committed revision. Future speech
+   must not claim completion before that confirmation.
+6. `end_session` removes the session and its grants. Objects, protected boundaries and notes persist.
+
+Successful requests are idempotent within their session. Reusing a request ID for a different
+operation fails. An exact retry returns the prior receipt, not a new action or fresh access permission.
+Transactions commit world changes, receipts and minimal event metadata together.
+
+## Important limits for the next implementation
+
+- This is a trusted-caller library, **not an authenticated service**. Actor selection is not safe to
+  expose to a browser or model. The future server must derive identity from authenticated context.
+- No external/child data is authorized for this local prototype. Tests use synthetic data only.
+- SQLite is not encrypted here. Sessions are stored locally. No production backup, retention,
+  profile deletion/export or secure-erasure process exists yet.
+- Forgetting removes the note and sharing from active application state. It is not a claim of
+  forensic erasure of SQLite pages, backups or previously delivered model context.
+- Requests/events currently accumulate; quotas, pruning and lifecycle cleanup precede deployment.
+- Memory attachments to objects, semantic retrieval, corrections/versioning and the full commitment
+  lifecycle remain future work. A persistent protected-object flag implements only the initial
+  “leave this for me” boundary.
+- Wizard invitations govern data access, not visual presence or actual model sessions yet.
+- No autonomous background tasks, invented offscreen activity, voice integration, rendering,
+  coordinates, scene physics, undo, AI-generated dialogue or Android package.
+- IDs are language-neutral. Italian/English names and object text are preserved verbatim; the
+  future visible client must supply fully localized UI and voice.
+
+## Next slice
+
+Connect a small illustrated client to a local authenticated/trusted test service; show room entry,
+invitations, object ownership and confirmations. Then attach adult-test voice through the selected
+provider adapter. Object history must come from actual events; fictional character lore is separate.
+
+The houses implement privacy between characters. They are not a promise that operators, a device
+owner or someone with database access cannot access data. Explain actual product privacy accurately.
