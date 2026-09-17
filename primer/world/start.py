@@ -175,7 +175,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.guard(api=True):
             return
-        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop','/api/voice/review'):
+        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop','/api/voice/review','/api/voice/met'):
             self.reply(404, {'error': 'not_found'})
             return
         try:
