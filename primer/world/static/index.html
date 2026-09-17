@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Primer · Il nostro piccolo mondo</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><div id="app">
+<header><div class="brand">primer<span>MAGITEQ · 02</span></div><div class="toptools"><span class="badge" data-i18n="adult"></span><label><span class="sr" data-i18n="language"></span><select id="language"><option value="it">Italiano</option><option value="en">English</option></select></label></div></header>
+<section class="intro"><p class="eyebrow" data-i18n="eyebrow"></p><h1 data-i18n="title"></h1><p data-i18n="subtitle"></p></section>
+<nav id="rooms" aria-label="Places"><button type="button" data-room="garden"><span aria-hidden="true">❀</span><span data-i18n="garden"></span></button><button type="button" data-room="child_house"><span aria-hidden="true">⌂</span><span data-i18n="child_house"></span></button><button type="button" data-room="lumi_house"><span aria-hidden="true">✧</span><span data-i18n="lumi_house"></span></button></nav>
+<div class="layout"><main>
+<div id="scene" class="scene garden" aria-hidden="true"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="hills"></div><div class="path"></div><div class="house mine"><div class="roof"></div><div class="wall"><div class="window"></div><div class="door"></div></div></div><div class="house lumihouse"><div class="roof"></div><div class="wall"><div class="window"></div><div class="door"></div></div></div><div class="tree"><span></span></div><div class="pond"></div><div class="sprout">❀</div><div id="lumi-sprite" class="lumi"><i></i><b></b></div><div id="wizard-sprite" class="wizard" hidden>✦</div><div class="scene-label" id="scene-label"></div><div id="scene-objects" class="scene-objects"></div></div>
+<section class="room-details"><div class="room-heading"><div><p class="eyebrow" data-i18n="here"></p><h2 id="room-title"></h2></div><span id="access-badge" class="badge"></span></div><p id="room-description"></p>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="locked" hidden><p data-i18n="lockedText"></p><button id="lumi-invite" class="primary" type="button" data-i18n="lumiInvite"></button><p class="small" data-i18n="rehearsal"></p></div>
+<div id="contents"><h3 data-i18n="objects"></h3><div id="objects" class="objects"></div>
+<form id="add-form"><label for="object-name" data-i18n="name"></label><div class="input-row"><input id="object-name" maxlength="100" required autocomplete="off"><button type="submit" class="primary" data-i18n="place"></button></div></form></div>
+</section>
+</main><aside class="sidebar">
+<section class="panel"><p class="eyebrow" data-i18n="company"></p><h2 data-i18n="visits"></h2><p class="small" data-i18n="visitHint"></p><div id="visitors"></div></section>
+<section class="panel"><p class="eyebrow" data-i18n="memoriesTag"></p><h2 data-i18n="memories"></h2><p class="small" data-i18n="memoryHint"></p><div id="memories"></div><form id="memory-form"><label for="memory-text" data-i18n="newMemory"></label><textarea id="memory-text" rows="2" maxlength="500" required></textarea><button type="submit" data-i18n="remember"></button></form></section>
+<details class="panel"><summary data-i18n="inspect"></summary><p class="small" data-i18n="inspectHint"></p><label for="view" data-i18n="viewAs"></label><select id="view"><option value="child" data-i18n="child"></option><option value="lumi">Lumi</option><option value="wizard" data-i18n="wizard"></option></select><p class="small" data-i18n="inspectionNote"></p></details>
+</aside></div>
+<footer><p data-i18n="footer"></p><p data-i18n="privacy"></p></footer>
+</div></body></html>
