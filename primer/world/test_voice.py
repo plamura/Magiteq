@@ -9,12 +9,13 @@ from world import WorldError
 class VoiceTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.app=App(Path(self.tmp.name));self.voice=Voice(self.app,'test-key')
+  self.voice.configure_profile(dict(mode='adult_rehearsal',age=15,gender='girl',language='it',voice='marin',guardian=True,assent=True))
  def tearDown(self):
   self.app.world.close();self.tmp.cleanup()
  def start(self,build=True):
   response=MagicMock();response.__enter__.return_value.read.return_value=b'v=0\r\n'
   with patch('voice.urllib.request.urlopen',return_value=response) as upstream:
-   result=self.voice.start({'sdp':'v=0','lang':'it','voice':'marin','adult':True,'build':build})
+   result=self.voice.start({'sdp':'v=0','lang':'it','voice':'marin','adult':True,'assent':True,'build':build})
    request=upstream.call_args.args[0]
    self.assertNotIn(b'test-key',request.data)
    self.assertIn(b'gpt-realtime-2.1',request.data)
@@ -46,7 +47,7 @@ class VoiceTests(unittest.TestCase):
   with self.assertRaisesRegex(WorldError,'voice_expired'):self.tool('inspect_garden',{})
  def test_upstream_errors_redacted(self):
   with patch('voice.urllib.request.urlopen',side_effect=RuntimeError('secret test-key')):
-   with self.assertRaisesRegex(WorldError,'^voice_connection_failed$'):self.voice.start({'sdp':'v=0','lang':'en','voice':'cedar','adult':True,'build':False})
+   with self.assertRaisesRegex(WorldError,'^voice_connection_failed$'):self.voice.start({'sdp':'v=0','lang':'en','voice':'cedar','adult':True,'assent':True,'build':False})
 
  def test_proposal_requires_review_and_survives_restart_only_when_kept(self):
   self.start(False)
@@ -71,7 +72,7 @@ class VoiceTests(unittest.TestCase):
   self.voice.review({'id':r['id'],'action':'keep','text':'Fictional Alex likes towers.'})
   response=MagicMock();response.__enter__.return_value.read.return_value=b'v=0'
   with patch('voice.urllib.request.urlopen',return_value=response) as upstream:
-   self.voice.start({'sdp':'v=0','lang':'en','voice':'marin','adult':True,'build':False})
+   self.voice.start({'sdp':'v=0','lang':'en','voice':'marin','adult':True,'assent':True,'build':False})
    payload=upstream.call_args.args[0].data.decode()
    self.assertIn('Fictional Alex likes towers.',payload)
    self.assertIn('semantic_vad',payload)
@@ -112,7 +113,7 @@ class VoiceTests(unittest.TestCase):
   self.voice.update_context({'topic':'tower','summary':'Round tower','open_question':'roof?','version':0})
   response=MagicMock();response.__enter__.return_value.read.return_value=b'v=0'
   with patch('voice.urllib.request.urlopen',return_value=response) as upstream:
-   self.voice.start({'sdp':'v=0','lang':'en','voice':'marin','adult':True,'build':False,'automatic_memory':True})
+   self.voice.start({'sdp':'v=0','lang':'en','voice':'marin','adult':True,'assent':True,'build':False,'automatic_memory':True})
    payload=upstream.call_args.args[0].data.decode()
    self.assertIn('Round tower',payload);self.assertIn('previous_meetings',payload)
    self.assertIn('do NOT introduce yourself again',payload)

@@ -1,3 +1,7 @@
+# Latest update: individual profile and character
+
+Read [PROFILE_AND_CHARACTER.md](PROFILE_AND_CHARACTER.md) first. A saved setup is now required before voice starts. Supervised teen mode is Italy 14–17 while ZDR remains unresolved; adult rehearsal remains available. Older instructions below describe earlier milestones.
+
 # Evolving continuity and noisy-room mode — current update
 
 ## Upgrade without losing your existing memories

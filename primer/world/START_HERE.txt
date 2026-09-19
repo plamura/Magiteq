@@ -1,3 +1,6 @@
+LATEST: Read PROFILE_AND_CHARACTER.md first. Save the profile before starting voice.
+ULTIMO AGGIORNAMENTO: leggi PROFILE_AND_CHARACTER.md e salva il profilo prima della voce.
+
 NEW: PLAYABLE GARDEN + OPTIONAL VOICE
 Read PLAY_AND_VOICE.md first for the new controls and voice setup.
 

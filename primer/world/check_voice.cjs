@@ -9,14 +9,15 @@ const make=(tag,text)=>{const e=new Element(tag,text);all.push(e);return e;};
 let channel;
 const context={console,JSON,Promise,Date,setTimeout:()=>1,clearTimeout(){},state:{lang:'en',room:'garden',view:'child'},window:{addEventListener(){}},document:{querySelectorAll:()=>[],addEventListener(){}},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}},
  el:make,$:id=>nodes[id]||(nodes[id]=make('div')),button:(label,handler)=>{const e=make('button',label);e.click=handler;return e;},Option:function(t,v){return {text:t,value:v};},load:async()=>{},
- api:async(path,body)=>{requests.push({path,body});if(path.endsWith('/status'))return {available:true};if(path.endsWith('/notes'))return {saved:[],pending:[],topics:[],previous_meetings:0};if(path.endsWith('/start'))return {session:'test-session',sdp:'test',expires_at:Date.now()/1000+300};return {confirmed:true};},
+ api:async(path,body)=>{requests.push({path,body});if(path.endsWith('/profile'))return {profile:{mode:'adult_rehearsal',age:15,gender:'girl',language:'it',voice:'marin'}};if(path.endsWith('/status'))return {available:true};if(path.endsWith('/notes'))return {saved:[],pending:[],topics:[],previous_meetings:0};if(path.endsWith('/start'))return {session:'test-session',sdp:'test',expires_at:Date.now()/1000+300};return {confirmed:true};},
  RTCPeerConnection:class{addTrack(){}createDataChannel(){channel={readyState:'open',send(){},close(){}};return channel;}async createOffer(){return {sdp:'offer'};}async setLocalDescription(){}async setRemoteDescription(){}close(){} }
 };
 vm.createContext(context);vm.runInContext(fs.readFileSync(__dirname+'/static/voice.js','utf8'),context);
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  await flush();
- const inputs=all.filter(e=>e.tag==='input');assert.equal(inputs.length,4);
+ const inputs=all.filter(e=>e.tag==='input'&&!e.id);assert.equal(inputs.length,4);
+ all.find(e=>e.id==='profile-assent').checked=true;
  const [adult,build,automatic,noisy]=inputs;adult.checked=true;automatic.checked=true;noisy.checked=true;
  const start=all.find(e=>e.tag==='button'&&e.textContent==='Talk with Lumi');assert.equal(start.disabled,false);await start.click();
  assert.equal(track.enabled,false,'Noisy-room capture must start muted');
