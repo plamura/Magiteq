@@ -151,6 +151,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         if not self.guard(api=parsed.path.startswith('/api/')):
             return
+        if parsed.path == '/api/voice/profile':
+            self.reply(200, {'profile': self.server.voice.profile.get()})
+            return
         if parsed.path == '/api/voice/notes':
             self.reply(200, self.server.voice.notes())
             return
@@ -175,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.guard(api=True):
             return
-        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop','/api/voice/review','/api/voice/met'):
+        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop','/api/voice/review','/api/voice/met','/api/voice/configure_profile','/api/voice/edit_nickname'):
             self.reply(404, {'error': 'not_found'})
             return
         try:
