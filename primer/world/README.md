@@ -1,11 +1,11 @@
 # Shared-world core: Garden and two houses
 
 The engine now has a connected bilingual local interface. See [Start here](START_HERE.txt) and
-[Visible-world walkthrough](WALKTHROUGH.md). Live voice is not implemented yet.
+[Visible-world walkthrough](WALKTHROUGH.md). See [Playable Garden and voice](PLAY_AND_VOICE.md) for the current milestone. Voice is opt-in and has not yet been tested against a live API account.
 
 The remaining sections describe the core engine milestone.
 It implements the next provider-independent foundation from the companion specification.
-No paid service, network call, microphone, AI model or deployment is involved.
+The core and manual play need no paid services. The optional voice adapter makes API calls only after explicit activation.
 
 ## World design
 
@@ -34,7 +34,7 @@ Python 3 standard library only. From this directory:
 python -m unittest -v
 ```
 
-Twelve tests passed in the development environment, including real SQLite reopen/persistence,
+The original twelve core tests passed in the development environment, including real SQLite reopen/persistence,
 cross-world isolation, private objects, revoked/expired invitations, protected projects,
 scoped Wizard memory, forgotten notes, duplicate commands, stale revisions and rollback.
 An independent agent review found two permission edge cases; both were fixed and covered by tests.
@@ -67,8 +67,7 @@ Transactions commit world changes, receipts and minimal event metadata together.
   lifecycle remain future work. A persistent protected-object flag implements only the initial
   “leave this for me” boundary.
 - Wizard invitations govern data access, not visual presence or actual model sessions yet.
-- No autonomous background tasks, invented offscreen activity, voice integration, rendering,
-  coordinates, scene physics, undo, AI-generated dialogue or Android package.
+- No autonomous background tasks, scene physics, undo or Android package. Spatial play and an optional voice adapter are now implemented.
 - IDs are language-neutral. Italian/English names and object text are preserved verbatim; the
   future visible client must supply fully localized UI and voice.
 

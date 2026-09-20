@@ -1,3 +1,6 @@
+NEW: PLAYABLE GARDEN + OPTIONAL VOICE
+Read PLAY_AND_VOICE.md first for the new controls and voice setup.
+
 PRIMER — VISIBLE WORLD / MONDO VISIBILE
 
 ENGLISH
@@ -18,7 +21,7 @@ Try this:
 - Stop and restart: your objects and notes remain; invitations end.
 
 This is an adult-operated local test, not a child-ready app. Characters and invitations are
-rehearsed using buttons. There is no live voice or AI. Do not enter real children's information.
+rehearsed using buttons. Optional live AI voice: see PLAY_AND_VOICE.md. Do not enter real children's information.
 The local link gives control of the demo: keep it private. Do not expose the server to the Internet.
 Python 3 is required; no extra Python packages are needed. Node.js is only needed for optional UI tests.
 If the default port is busy, use: python3 start.py --port 0
@@ -38,5 +41,5 @@ poi apri “Controlla la privacy” e scegli Lumi: l'oggetto privato non compare
 Torna alla vista “Tu” per modificare gli oggetti. Prova le protezioni, gli inviti e il taccuino.
 Gli oggetti e gli appunti restano dopo il riavvio; gli inviti terminano.
 
-È una prova locale per adulti: nessuna voce o AI dal vivo. I personaggi sono azionati da te.
+È una prova locale per adulti: voce AI facoltativa: vedi PLAY_AND_VOICE.md. I personaggi sono azionati da te.
 Non inserire informazioni reali sui bambini e non condividere il collegamento locale.

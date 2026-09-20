@@ -18,6 +18,9 @@ class WorldError(Exception):
 class World:
     OWNERS = {"garden": None, "child_house": "child", "lumi_house": "lumi"}
     ACTORS = {"child", "lumi", "wizard"}
+    PIECES = {"block", "plant", "stone"}
+    COLORS = {"blue", "amber", "green", "purple", "gray"}
+    MAX_GARDEN_PIECES = 80
 
     def __init__(self, path, clock=time.time):
         self.db = sqlite3.connect(path, isolation_level=None)
@@ -134,6 +137,18 @@ class World:
             raise WorldError("invalid_text")
         return value
 
+    @staticmethod
+    def coordinates(a):
+        x, y = a.get("x"), a.get("y")
+        # bool is an int subclass, but is not a grid coordinate.
+        if type(x) is not int or type(y) is not int or not 0 <= x <= 7 or not 0 <= y <= 4:
+            raise WorldError("invalid_position")
+        return x, y
+
+    def garden_capacity(self, s):
+        if sum(o["room"] == "garden" and "piece" in o for o in s["objects"].values()) >= self.MAX_GARDEN_PIECES:
+            raise WorldError("piece_limit")
+
     def apply(self, s, token, actor, action, a):
         if action in ("invite", "revoke"):
             room, guest = a["room"], a["guest"]
@@ -153,15 +168,29 @@ class World:
                                  if not (g["guest"] == guest and
                                          s["sessions"].get(g["host"], {}).get("actor") == actor)}
             return {}
-        if action == "place":
+        if action in ("place", "place_piece"):
             room = a["room"]
             if not self.access(s, token, room):
                 raise WorldError("invitation_required")
             if room != "garden" and actor != self.OWNERS[room] or actor == "wizard":
                 raise WorldError("owner_required")
+            details = {}
+            if action == "place_piece":
+                if room != "garden":
+                    raise WorldError("garden_required")
+                piece, color = a.get("piece"), a.get("color")
+                if not isinstance(piece, str) or piece not in self.PIECES:
+                    raise WorldError("invalid_piece")
+                if not isinstance(color, str) or color not in self.COLORS:
+                    raise WorldError("invalid_color")
+                x, y = self.coordinates(a)
+                self.garden_capacity(s)
+                details = dict(piece=piece, color=color, x=x, y=y)
+                if piece == "plant":
+                    details["growth"] = 0
             oid = secrets.token_hex(12)
             s["objects"][oid] = dict(id=oid, name=self.text(a["name"]), room=room,
-                                     owner=actor, private=False, protected=False)
+                                     owner=actor, private=False, protected=False, **details)
             return dict(id=oid)
         if action in ("remember", "forget", "share_memory"):
             if action == "remember":
@@ -179,7 +208,7 @@ class World:
                 self.session(s, a["guest"])
                 s["memory_grants"][mid+":"+a["guest"]] = dict(host=token, guest=a["guest"])
             return {}
-        if action not in ("move", "rename", "remove", "protect", "private", "allow_edit"):
+        if action not in ("move", "rename", "remove", "protect", "private", "allow_edit", "position", "water"):
             raise WorldError("unknown_action")
         obj = s["objects"].get(a["id"])
         if not obj or not self.access(s, token, obj["room"]) or obj["private"] and obj["owner"] != actor:
@@ -198,6 +227,17 @@ class World:
             s["editors"][obj["id"]+":"+a["guest"]] = dict(host=token, guest=a["guest"])
         elif action == "rename":
             obj["name"] = self.text(a["name"])
+        elif action in ("position", "water"):
+            if obj["room"] != "garden":
+                raise WorldError("garden_required")
+            if "piece" not in obj:
+                raise WorldError("piece_required")
+            if action == "position":
+                obj["x"], obj["y"] = self.coordinates(a)
+            else:
+                if obj["piece"] != "plant":
+                    raise WorldError("plant_required")
+                obj["growth"] = min(3, obj["growth"] + 1)
         elif action == "move":
             target = a["room"]
             if target != obj["room"] and not owner:
@@ -206,6 +246,8 @@ class World:
                 raise WorldError("invitation_required")
             if target != "garden" and actor != self.OWNERS[target]:
                 raise WorldError("host_required")
+            if target == "garden" and obj["room"] != "garden" and "piece" in obj:
+                self.garden_capacity(s)
             obj["room"] = target
         elif action == "remove":
             del s["objects"][obj["id"]]
