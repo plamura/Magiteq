@@ -1,3 +1,7 @@
+# Latest: founding story and background continuity
+
+See [STORY_REHEARSAL.md](STORY_REHEARSAL.md) for the new adult-only 7–11 fictional-child mode. This mode supersedes older static Lumi origin/project prompts. The instructions below describe the retained earlier mode.
+
 # Latest update: individual profile and character
 
 Read [PROFILE_AND_CHARACTER.md](PROFILE_AND_CHARACTER.md) first. A saved setup is now required before voice starts. Supervised teen mode is Italy 14–17 while ZDR remains unresolved; adult rehearsal remains available. Older instructions below describe earlier milestones.

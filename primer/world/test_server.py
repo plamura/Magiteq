@@ -20,7 +20,7 @@ class ServerTests(unittest.TestCase):
 
     def launch(self):
         self.proc = subprocess.Popen([sys.executable, str(Path(__file__).with_name('start.py')),
-                                      '--no-browser', '--port', '0', '--state-dir', self.tmp.name],
+                                      '--no-browser', '--port', '0', '--state-dir', self.tmp.name, *getattr(self,'extra_args',[])],
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if os.name == 'posix' and not select.select([self.proc.stdout], [], [], 8)[0]:
             self.proc.kill()
@@ -123,6 +123,24 @@ class ServerTests(unittest.TestCase):
         second = self.request('/api/command', data)
         self.assertEqual(first[:2], second[:2])
         self.assertEqual(sum(o['name']=='Only once' for o in self.state()['objects']), 1)
+
+    def test_story_http_setup_gates_and_no_author_files(self):
+        self.stop()
+        self.extra_args=['--story']
+        self.launch()
+        self.assertEqual(self.request('/api/voice/character',auth=False)[0],401)
+        profile=dict(mode='adult_rehearsal',age=9,gender='girl',language='it',voice='marin',guardian=True,assent=True)
+        self.assertEqual(self.request('/api/voice/configure_profile',{**profile,'mode':'supervised_teen_it','age':15})[0],409)
+        self.assertEqual(self.request('/api/voice/configure_profile',profile)[0],200)
+        code,raw,_=self.request('/api/voice/character')
+        self.assertEqual(code,200)
+        data=json.loads(raw)
+        self.assertEqual(data['stage'],'wizard')
+        self.assertNotIn('uploaded his soul',raw.decode())
+        self.assertEqual(self.request('/AUTHOR_STORY_CANON.md')[0],404)
+        self.assertEqual(self.request('/characters/lumi-soul.json')[0],404)
+        self.assertEqual(self.request('/api/voice/introduce',dict(session='fake',accepted=True))[0],409)
+        self.assertEqual(self.request('/api/voice/forget_character',{})[0],200)
 
 
 if __name__ == '__main__':

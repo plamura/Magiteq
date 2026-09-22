@@ -1,3 +1,7 @@
+# Latest: Lumi and the Wizard
+
+For the new founding-story adult rehearsal, use [STORY_REHEARSAL.md](STORY_REHEARSAL.md). Start with `python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal`. This is a local prototype, not a released child app.
+
 # Shared-world core: Garden and two houses
 
 The engine now has a connected bilingual local interface. See [Start here](START_HERE.txt) and

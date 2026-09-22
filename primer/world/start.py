@@ -20,6 +20,7 @@ class App:
 
     def __init__(self, directory):
         directory.mkdir(parents=True, exist_ok=True)
+        self.directory = directory
         self.world = World(str(directory / 'garden.db'))
         fresh = False
         try:
@@ -36,9 +37,9 @@ class App:
                        for actor in ('child', 'lumi', 'wizard')}
         if fresh:
             for actor, room, name in (
-                ('child', 'garden', 'Our first bridge / Il nostro primo ponte'),
+                ('child', 'garden', 'A wooden bench / Una panchina di legno'),
                 ('child', 'child_house', 'A curious stone / Una pietra curiosa'),
-                ('lumi', 'lumi_house', 'A model windmill / Un mulino in miniatura'),
+                ('lumi', 'lumi_house', 'A little orange tree / Un piccolo arancio'),
             ):
                 self.run(actor, 'place', room=room, name=name)
 
@@ -151,6 +152,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         if not self.guard(api=parsed.path.startswith('/api/')):
             return
+        if parsed.path == '/api/voice/character':
+            self.reply(200, self.server.voice.character_state())
+            return
         if parsed.path == '/api/voice/profile':
             self.reply(200, {'profile': self.server.voice.profile.get()})
             return
@@ -158,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.server.voice.notes())
             return
         if parsed.path == '/api/voice/status':
-            self.reply(200, {'available': bool(self.server.voice.key)})
+            self.reply(200, {'available': bool(self.server.voice.key), 'story': self.server.voice.story})
             return
         if parsed.path == '/api/state':
             q = parse_qs(parsed.query)
@@ -178,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.guard(api=True):
             return
-        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop','/api/voice/review','/api/voice/met','/api/voice/configure_profile','/api/voice/edit_nickname'):
+        if self.path not in ('/api/command','/api/voice/start','/api/voice/tool','/api/voice/stop','/api/voice/review','/api/voice/met','/api/voice/configure_profile','/api/voice/edit_nickname','/api/voice/observe','/api/voice/briefing','/api/voice/introduce','/api/voice/forget_character'):
             self.reply(404, {'error': 'not_found'})
             return
         try:
@@ -202,13 +206,14 @@ def main():
     p.add_argument('--port', type=int, default=8765)
     p.add_argument('--state-dir', type=Path, default=Path(__file__).parent / 'local-data')
     p.add_argument('--voice', action='store_true', help='Enable adult voice trial; prompt for key securely if needed')
+    p.add_argument('--story', action='store_true', help='Wizard/Lumi founding story: adult playing a fictional child aged 7–11')
     p.add_argument('--no-browser', action='store_true')
     args = p.parse_args()
     voice_key = (os.environ.get('OPENAI_API_KEY') or getpass.getpass('OpenAI API key (hidden): ')) if args.voice else ''
     app = App(args.state_dir)
     server = HTTPServer(('127.0.0.1', args.port), Handler)
     server.app, server.secret = app, secrets.token_urlsafe(32)
-    server.voice = Voice(app, voice_key)
+    server.voice = Voice(app, voice_key, story=args.story)
     server.timeout = 10
     url = f'http://127.0.0.1:{server.server_port}/#key={server.secret}'
     print(url, flush=True)
@@ -221,6 +226,7 @@ def main():
         pass
     finally:
         server.server_close()
+        server.voice.close_story()
         app.world.close()
 
 

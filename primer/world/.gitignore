@@ -2,3 +2,11 @@ __pycache__/
 *.db
 *.db-*
 local-data/
+
+# Never commit local conversation/world state or generated character snapshots.
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+**/characters/
+story-rehearsal/

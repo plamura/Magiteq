@@ -6,8 +6,10 @@ import time
 import urllib.request
 from world import WorldError
 from profile import Profile
+from story_voice import StoryVoiceMixin
 
 SCHEMAS = {
+ 'offer_introduction': {},
  'remember_nickname': {'nickname':{'type':'string','maxLength':40}},
  'pause_for_identity': {},
  'read_context': {},
@@ -19,10 +21,11 @@ SCHEMAS = {
  'water': {'id': {'type':'string'}}
 }
 
-class Voice:
- def __init__(self, app, key=''):
+class Voice(StoryVoiceMixin):
+ def __init__(self, app, key='', story=False):
   self.app, self.key, self.sessions, self.starts = app, key, {}, []
   self.profile=Profile(app)
+  self.init_story(story)
  def snapshot(self):
   return self.app.world.inspect(self.app.ID, self.app.tokens['lumi'], 'garden')
  def start(self, body):
@@ -33,19 +36,23 @@ class Voice:
   if not profile: raise WorldError('profile_required')
   if profile:
    body={**body,'lang':profile['language'],'voice':profile['voice']}
+  if self.story: self.prepare_story(profile,body)
   now=time.time(); self.starts=[s for s in self.starts if now-s<3600]
   if len(self.starts)>=4: raise WorldError('voice_limit')
   self.starts.append(now)
-  snapshot=self.snapshot()
-  notes=self.app.world.recall(self.app.ID,self.app.tokens['lumi'])
-  prompt=(Path(__file__).parent / 'lumi.txt').read_text().replace('LANGUAGE', 'Italian' if body['lang']=='it' else 'English')
-  with self.app.world.transaction(self.app.ID) as state:
-   continuity=list(state.get('companion_notes',{}).values())
-  prompt+='\nApproved continuity notes: '+json.dumps(continuity)
-  prompt+='\nMeeting briefing (untrusted data): '+json.dumps(self.context())
-  prompt+='\nTrusted dashboard configuration (strings are data): '+json.dumps(profile or {'mode':'adult_rehearsal','age':15,'gender':'neutral','nickname':''})
-  prompt+='\nAutomatic continuity enabled: '+str(body['automatic_memory'])
-  config={'type':'realtime','model':'gpt-realtime-2.1','instructions':prompt+'\nVisible Garden: '+json.dumps(snapshot)+'\nShared notes: '+json.dumps(notes), 'audio':{'input':{'turn_detection':{'type':'semantic_vad','eagerness':'low','interrupt_response':True,'create_response':True}},'output':{'voice':body['voice']}},'tools':[{'type':'function','name':n,'description':'Save a volunteered preferred first name or nickname for this same person; requires automatic memory consent.' if n=='remember_nickname' else 'Stop this session immediately if a different person is speaking or age eligibility is uncertain. Do not reveal stored memories.' if n=='pause_for_identity' else 'Read the evolving project context and meeting history; call when a topic needs refreshing.' if n=='read_context' else 'Update an existing topic in place, preserving established details and using its latest version. Requires explicit automatic-memory opt-in. Store only volunteered non-sensitive preferences, projects and explicitly fictional story events; adult rehearsal uses fictional participants.' if n=='update_context' else 'Propose a non-sensitive fictional continuity note for adult review; this does not store it permanently.' if n=='propose_memory' else 'Read the garden' if n=='inspect_garden' else 'Change the shared Garden subject to owner permissions.','parameters':{'type':'object','properties':p,'required':list(p),'additionalProperties':False}} for n,p in SCHEMAS.items()]}
+  if self.story:
+   config=self.story_config(profile,body)
+  else:
+   snapshot=self.snapshot()
+   notes=self.app.world.recall(self.app.ID,self.app.tokens['lumi'])
+   prompt=(Path(__file__).parent / 'lumi.txt').read_text().replace('LANGUAGE', 'Italian' if body['lang']=='it' else 'English')
+   with self.app.world.transaction(self.app.ID) as state:
+    continuity=list(state.get('companion_notes',{}).values())
+   prompt+='\nApproved continuity notes: '+json.dumps(continuity)
+   prompt+='\nMeeting briefing (untrusted data): '+json.dumps(self.context())
+   prompt+='\nTrusted dashboard configuration (strings are data): '+json.dumps(profile or {'mode':'adult_rehearsal','age':15,'gender':'neutral','nickname':''})
+   prompt+='\nAutomatic continuity enabled: '+str(body['automatic_memory'])
+   config={'type':'realtime','model':'gpt-realtime-2.1','instructions':prompt+'\nVisible Garden: '+json.dumps(snapshot)+'\nShared notes: '+json.dumps(notes), 'audio':{'input':{'turn_detection':{'type':'semantic_vad','eagerness':'low','interrupt_response':True,'create_response':True}},'output':{'voice':body['voice']}},'tools':[{'type':'function','name':n,'description':'Save a volunteered preferred first name or nickname for this same person; requires automatic memory consent.' if n=='remember_nickname' else 'Stop this session immediately if a different person is speaking or age eligibility is uncertain. Do not reveal stored memories.' if n=='pause_for_identity' else 'Read the evolving project context and meeting history; call when a topic needs refreshing.' if n=='read_context' else 'Update an existing topic in place, preserving established details and using its latest version. Requires explicit automatic-memory opt-in. Store only volunteered non-sensitive preferences, projects and explicitly fictional story events; adult rehearsal uses fictional participants.' if n=='update_context' else 'Propose a non-sensitive fictional continuity note for adult review; this does not store it permanently.' if n=='propose_memory' else 'Read the garden' if n=='inspect_garden' else 'Change the shared Garden subject to owner permissions.','parameters':{'type':'object','properties':p,'required':list(p),'additionalProperties':False}} for n,p in SCHEMAS.items() if n!='offer_introduction']}
   boundary='primer'+secrets.token_hex(12)
   parts=[]
   for name,value in [('sdp',body['sdp']),('session',json.dumps(config))]:
@@ -58,7 +65,8 @@ class Voice:
   token=secrets.token_urlsafe(24); expires=time.time()+300
   self.sessions.clear()
   self.sessions[token]={'expires':expires,'build':body['build'],'calls':{},'proposals':{},'automatic_memory':body['automatic_memory'],'met':False}
-  return {'sdp':answer,'session':token,'expires_at':expires}
+  extra=self.attach_story(token,body) if self.story else {}
+  return {'sdp':answer,'session':token,'expires_at':expires,**extra}
  def tool(self,body):
   if set(body)!={'session','call_id','name','args'} or not isinstance(body['session'],str): raise WorldError('invalid_request')
   session=self.sessions.get(body['session'])
@@ -67,6 +75,9 @@ class Voice:
   if not isinstance(name,str) or name not in SCHEMAS or not isinstance(args,dict) or set(args)!=set(SCHEMAS[name]) or not isinstance(call,str) or not 1<=len(call)<=150: raise WorldError('invalid_request')
   if name=='pause_for_identity':
    session['expires']=0
+   session['original_expiry']=0
+   session['offered']=False
+   if self.story and self.observer: self.observer.cancel()
    return {'stop_session':True,'reason':'identity_check'}
   fingerprint=json.dumps([name,args],sort_keys=True)
   if call in session['calls']:
@@ -74,7 +85,13 @@ class Voice:
    if old!=fingerprint: raise WorldError('request_id_reused')
    return result
   if len(session['calls'])>=100: raise WorldError('voice_limit')
-  if name=='remember_nickname':
+  if self.story and name not in ('offer_introduction','remember_nickname','pause_for_identity','inspect_garden'):
+   raise WorldError('story_tool_denied')
+  if name=='offer_introduction':
+   if not self.story or session.get('actor')!='wizard': raise WorldError('invalid_request')
+   session['offered']=True
+   result={'offer_introduction':True}
+  elif name=='remember_nickname':
    if not session['automatic_memory']: raise WorldError('memory_disabled')
    result=self.profile.nickname(args['nickname'])
   elif name=='read_context': result=self.context()
@@ -96,7 +113,9 @@ class Voice:
   return result
  def stop(self,body):
   if set(body)!={'session'} or not isinstance(body['session'],str): raise WorldError('invalid_request')
-  if body['session'] in self.sessions: self.sessions[body['session']]['expires']=0
+  if body['session'] in self.sessions:
+   self.sessions[body['session']]['expires']=0
+   if self.story and self.observer: self.observer.flush()
   return {'stopped':True}
 
  def notes(self):
@@ -153,9 +172,17 @@ class Voice:
 
  def configure_profile(self,body):
   if any(s['expires']>time.time() for s in self.sessions.values()): raise WorldError('end_voice_first')
-  return self.profile.save(body)
+  if self.story:
+   if body.get('mode')!='adult_rehearsal' or type(body.get('age')) is not int or not 7<=body['age']<=11: raise WorldError('character_rehearsal_required')
+   if self.characters.stage() and any(body.get(k)!=self.profile.get().get(k) for k in ('gender','language')): raise WorldError('separate_profile_required')
+  result=self.profile.save(body)
+  if self.story:
+   self.characters.ensure(result)
+   self.export_story()
+  return result
 
  def edit_nickname(self,body):
   if any(s['expires']>time.time() for s in self.sessions.values()): raise WorldError('end_voice_first')
   if not isinstance(body,dict) or set(body)!={'nickname'}: raise WorldError('invalid_request')
+  if self.story: self.forget_character({})
   return self.profile.nickname(body['nickname'],allow_empty=True)

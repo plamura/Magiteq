@@ -8,6 +8,7 @@ import json
 import secrets
 import sqlite3
 import time
+import threading
 from contextlib import contextmanager
 
 
@@ -23,28 +24,31 @@ class World:
     MAX_GARDEN_PIECES = 80
 
     def __init__(self, path, clock=time.time):
-        self.db = sqlite3.connect(path, isolation_level=None)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self.clock = clock
         self.db.execute("CREATE TABLE IF NOT EXISTS worlds (id TEXT PRIMARY KEY, state TEXT NOT NULL)")
         self.db.execute("PRAGMA busy_timeout=5000")
 
     def close(self):
-        self.db.close()
+        with self.lock:
+            self.db.close()
 
     @contextmanager
     def transaction(self, world_id):
-        self.db.execute("BEGIN IMMEDIATE")
-        try:
-            row = self.db.execute("SELECT state FROM worlds WHERE id=?", (world_id,)).fetchone()
-            if not row:
-                raise WorldError("unknown_world")
-            state = json.loads(row[0])
-            yield state
-            self.db.execute("UPDATE worlds SET state=? WHERE id=?", (json.dumps(state), world_id))
-            self.db.execute("COMMIT")
-        except Exception:
-            self.db.execute("ROLLBACK")
-            raise
+        with self.lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self.db.execute("SELECT state FROM worlds WHERE id=?", (world_id,)).fetchone()
+                if not row:
+                    raise WorldError("unknown_world")
+                state = json.loads(row[0])
+                yield state
+                self.db.execute("UPDATE worlds SET state=? WHERE id=?", (json.dumps(state), world_id))
+                self.db.execute("COMMIT")
+            except Exception:
+                self.db.execute("ROLLBACK")
+                raise
 
     def create(self, world_id):
         state = dict(revision=0, objects={}, sessions={}, invitations={}, editors={},
