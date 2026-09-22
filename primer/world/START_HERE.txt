@@ -1,3 +1,7 @@
+NEW: Founding story + background Wizard — read STORY_REHEARSAL.md.
+NUOVO: Storia delle origini + Mago in sottofondo — leggi STORY_REHEARSAL.md.
+Adult-only fictional-child trial: python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
+
 LATEST: Read PROFILE_AND_CHARACTER.md first. Save the profile before starting voice.
 ULTIMO AGGIORNAMENTO: leggi PROFILE_AND_CHARACTER.md e salva il profilo prima della voce.
 
