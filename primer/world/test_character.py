@@ -184,6 +184,53 @@ class CharacterTests(unittest.TestCase):
         with self.assertRaisesRegex(WorldError, 'already_introduced'):
             self.character.introduce('Another')
 
+    def test_empty_patch_does_not_churn_live_briefing_version(self):
+        self.initialize()
+        empty = dict(memories=[], mindset=[], delete_memory_ids=[], delete_mindset_ids=[])
+        result = self.character.apply_observation('wizard', empty, 1, evidence={})
+        self.assertFalse(result['changed'])
+        self.assertEqual(self.character.snapshot('wizard')['version'], 1)
+
+    def test_authored_upgrade_preserves_both_actors_and_invalidates_old_proposals(self):
+        self.initialize()
+        self.character.apply_observation('wizard', self.proposal(), 1, {'turn1': 'Synthetic kite interest'})
+        self.character.introduce('Robin')
+        self.character.apply_observation('lumi', self.proposal('We imagined a green kite.'), 3, {'turn1': 'Synthetic kite story'})
+        before = {actor: self.character.snapshot(actor) for actor in ('wizard', 'lumi')}
+        with self.app.world.transaction(self.app.ID) as state:
+            state['character_experience'].pop('founding_revision')
+            for actor in ('wizard', 'lumi'):
+                state['character_experience']['actors'][actor]['soul'] = {'old': 'authored revision one'}
+                state['character_experience']['actors'][actor]['memories']['founding'] = ['Old authored prose']
+        upgraded = self.character.ensure(self.profile)
+        self.assertEqual(upgraded['version'], 5)
+        self.assertEqual(upgraded['founding_revision'], 2)
+        self.assertEqual(upgraded['stage'], 'lumi')
+        for actor in ('wizard', 'lumi'):
+            after = self.character.snapshot(actor)
+            self.assertEqual(after['memories']['learned'], before[actor]['memories']['learned'])
+            self.assertEqual(after['mindset']['current'], before[actor]['mindset']['current'])
+            self.assertNotIn('old', after['soul'])
+        self.assertEqual(self.character.ensure(self.profile), upgraded)
+        with self.assertRaisesRegex(WorldError, 'character_version_conflict'):
+            self.character.apply_observation('lumi', self.proposal(), 4, {'turn1': 'Late old proposal'})
+
+    def test_cast_binding_known_to_mago_in_both_languages(self):
+        from founding_cast import founding
+        for language in ('en', 'it'):
+            for gender in ('girl', 'boy', 'neutral'):
+                for age in (7, 9, 11):
+                    with self.subTest(language=language, gender=gender, age=age):
+                        cast = founding(dict(language=language, gender=gender, age=age))
+                        known = cast['wizard']['soul']['known_lumi']
+                        self.assertEqual((known['age'], known['gender']), (age, gender))
+                        self.assertEqual(cast['wizard']['soul']['name'], 'Mago' if language == 'it' else 'Wizard')
+                        for actor in ('wizard', 'lumi'):
+                            self.assertEqual(cast[actor]['memories']['learned'], [])
+                            self.assertEqual(cast[actor]['mindset']['current'], [])
+                        cast['lumi']['memories']['learned'].append('Changed fixture')
+                        self.assertFalse(founding(dict(language=language, gender=gender, age=age))['lumi']['memories']['learned'])
+
 
 if __name__ == '__main__':
     unittest.main()

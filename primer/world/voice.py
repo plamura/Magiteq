@@ -5,11 +5,14 @@ import secrets
 import time
 import urllib.request
 from world import WorldError
-from profile import Profile
+from profile import Profile, validate_nickname
 from story_voice import StoryVoiceMixin
 
 SCHEMAS = {
- 'offer_introduction': {},
+ 'offer_introduction': {
+  'visitor_detail': {'type':'string','minLength':1,'maxLength':400},
+  'shared_possibility': {'type':'string','minLength':1,'maxLength':400},
+  'lumi_introduction': {'type':'string','minLength':1,'maxLength':600}},
  'remember_nickname': {'nickname':{'type':'string','maxLength':40}},
  'pause_for_identity': {},
  'read_context': {},
@@ -22,10 +25,10 @@ SCHEMAS = {
 }
 
 class Voice(StoryVoiceMixin):
- def __init__(self, app, key='', story=False):
+ def __init__(self, app, key='', story=False, observer_quality='literary'):
   self.app, self.key, self.sessions, self.starts = app, key, {}, []
   self.profile=Profile(app)
-  self.init_story(story)
+  self.init_story(story,observer_quality)
  def snapshot(self):
   return self.app.world.inspect(self.app.ID, self.app.tokens['lumi'], 'garden')
  def start(self, body):
@@ -89,6 +92,7 @@ class Voice(StoryVoiceMixin):
    raise WorldError('story_tool_denied')
   if name=='offer_introduction':
    if not self.story or session.get('actor')!='wizard': raise WorldError('invalid_request')
+   if any(not isinstance(args[k],str) or not args[k].strip() or len(args[k])>SCHEMAS[name][k]['maxLength'] for k in SCHEMAS[name]): raise WorldError('introduction_needs_context')
    session['offered']=True
    result={'offer_introduction':True}
   elif name=='remember_nickname':
@@ -184,5 +188,7 @@ class Voice(StoryVoiceMixin):
  def edit_nickname(self,body):
   if any(s['expires']>time.time() for s in self.sessions.values()): raise WorldError('end_voice_first')
   if not isinstance(body,dict) or set(body)!={'nickname'}: raise WorldError('invalid_request')
+  nickname=validate_nickname(body['nickname'],allow_empty=True)
+  if not self.profile.get(): raise WorldError('profile_required')
   if self.story: self.forget_character({})
-  return self.profile.nickname(body['nickname'],allow_empty=True)
+  return self.profile.nickname(nickname,allow_empty=True)

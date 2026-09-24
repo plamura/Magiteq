@@ -1,3 +1,16 @@
+# Latest: Primer Mago v2 (2026-09-24)
+
+Read **START_HERE.txt** for the current launch command and **STORY_REHEARSAL.md** for
+voice fixes, richer character state, preserved-memory migration and costs. The download
+extracts to `primer-mago-v2` to distinguish it from older `primer-world` packages.
+Use `python3 start.py --version` to identify this build.
+
+The current story editor defaults to the literary preset (`gpt-5.4`, medium reasoning).
+Add `--observer-quality economy` to retain the previous `gpt-5-mini`/low configuration.
+This remains an adult rehearsal of fictional characters aged 7–11.
+
+Earlier milestone documentation follows; the files above take precedence for story mode.
+
 # Latest: Lumi and the Wizard
 
 For the new founding-story adult rehearsal, use [STORY_REHEARSAL.md](STORY_REHEARSAL.md). Start with `python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal`. This is a local prototype, not a released child app.

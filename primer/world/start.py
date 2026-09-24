@@ -15,6 +15,9 @@ from world import World, WorldError
 from voice import Voice
 
 
+BUILD_VERSION = 'Primer Mago v2 (2026-09-24)'
+
+
 class App:
     ID = 'adult-walkthrough'
 
@@ -203,6 +206,9 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p = argparse.ArgumentParser(description='Primer: local adult world walkthrough')
+    p.add_argument('--version', action='version', version=BUILD_VERSION)
+    p.add_argument('--observer-quality', choices=('literary', 'economy'), default='literary',
+                   help='Story memory editor: literary=gpt-5.4/medium (default), economy=gpt-5-mini/low; extra API usage when memory is enabled')
     p.add_argument('--port', type=int, default=8765)
     p.add_argument('--state-dir', type=Path, default=Path(__file__).parent / 'local-data')
     p.add_argument('--voice', action='store_true', help='Enable adult voice trial; prompt for key securely if needed')
@@ -213,10 +219,13 @@ def main():
     app = App(args.state_dir)
     server = HTTPServer(('127.0.0.1', args.port), Handler)
     server.app, server.secret = app, secrets.token_urlsafe(32)
-    server.voice = Voice(app, voice_key, story=args.story)
+    server.voice = Voice(app, voice_key, story=args.story, observer_quality=args.observer_quality)
     server.timeout = 10
     url = f'http://127.0.0.1:{server.server_port}/#key={server.secret}'
     print(url, flush=True)
+    print(BUILD_VERSION, flush=True)
+    if args.story:
+        print("Background memory preset / Memoria in sottofondo: " + args.observer_quality, flush=True)
     print('Adult local demo. Keep this link private. Stop with Ctrl+C. / Demo locale per adulti.', flush=True)
     if not args.no_browser:
         webbrowser.open(url)

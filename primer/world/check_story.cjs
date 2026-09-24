@@ -29,13 +29,15 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  dispatch({type:'conversation.item.input_audio_transcription.completed',item_id:'u1',transcript:'I like trees'});
  dispatch({type:'response.created'});
  dispatch({type:'response.done',response:{id:'r1',status:'cancelled',output:[{type:'message',role:'assistant',id:'a0',content:[{transcript:'Never retain cancelled'}]}]}});
+ dispatch({type:'response.created'});
  dispatch({type:'response.done',response:{id:'r2',status:'completed',output:[{type:'message',role:'assistant',id:'a1',content:[{transcript:'There is a tree nearby'}]}]}});
  await flush();
  const observed=requests.filter(r=>r.path.endsWith('/observe'));assert.equal(observed.length,2);assert.equal(observed[0].body.event_id,'user:u1');assert.equal(observed[1].body.event_id,'assistant:a1');
  // Briefing poll is third scheduled callback (connection timeout, poll, expiry).
  await timers[1]();assert(!sent.some(e=>e.type==='session.update'),'No update while assistant audio may still play');
- dispatch({type:'output_audio_buffer.stopped'});assert(sent.some(e=>e.type==='session.update'&&e.session.instructions==='safe actor briefing'));
- dispatch({type:'response.done',response:{status:'completed',output:[{type:'function_call',name:'offer_introduction',call_id:'c1',arguments:'{}'}]}});
+ dispatch({type:'output_audio_buffer.stopped'});assert(sent.some(e=>e.type==='session.update'&&e.session.type==='realtime'&&e.session.instructions==='safe actor briefing'));
+ dispatch({type:'session.updated',session:{type:'realtime',instructions:'safe actor briefing'}});
+ dispatch({type:'response.done',response:{status:'completed',output:[{type:'function_call',name:'offer_introduction',call_id:'c1',arguments:JSON.stringify({visitor_detail:'Enjoys trees',shared_possibility:'Compare drawings of a favorite tree',lumi_introduction:'Lumi keeps a drawing of an orange tree and likes seeing how others draw.'})}]}});
  await flush();await flush();
  const visit=all.find(e=>e.id==='voice-visit-lumi');assert.equal(visit.hidden,false);await visit.click();assert.equal(track.stopped,true);assert.equal(context.state.room,'garden');assert.equal(visit.disabled,false,'Pending observer must allow introduction retry after microphone stops');await visit.click();assert.equal(context.state.room,'lumi_house');
  assert(requests.some(r=>r.path.endsWith('/introduce')&&r.body.accepted===true));assert.equal(requests.filter(r=>r.path.endsWith('/start')).length,1,'Visiting must not reopen microphone');

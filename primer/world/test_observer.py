@@ -2,7 +2,7 @@ import json
 import threading
 import unittest
 from unittest.mock import patch
-from observer import Observer, request_observation
+from observer import Observer, request_observation, observer_settings
 
 EMPTY={'memories':[],'mindset':[],'delete_memory_ids':[],'delete_mindset_ids':[]}
 
@@ -59,10 +59,18 @@ class ObserverTests(unittest.TestCase):
    def __exit__(self,*args): pass
    def read(self,n): return json.dumps({'status':'completed','output':[{'type':'message','content':[{'type':'output_text','text':json.dumps(EMPTY)}]}]}).encode()
   def open_request(req,timeout): captured.append(json.loads(req.data)); return Response()
-  with patch('observer.urllib.request.urlopen',open_request):
+  with patch.dict('observer.os.environ',{},clear=True), patch('observer.urllib.request.urlopen',open_request):
    self.assertEqual(request_observation('fake',{'version':0},[]),EMPTY)
   self.assertIs(captured[0]['store'],False)
   self.assertTrue(captured[0]['text']['format']['strict'])
   self.assertNotIn('tools',captured[0])
+  self.assertEqual(captured[0]['model'],'gpt-5.4')
+  self.assertEqual(captured[0]['reasoning']['effort'],'medium')
+  with patch.dict('observer.os.environ',{},clear=True), patch('observer.urllib.request.urlopen',open_request):
+   request_observation('fake',{'version':0},[],settings=observer_settings('economy'))
+  self.assertEqual(captured[1]['model'],'gpt-5-mini')
+  self.assertEqual(captured[1]['reasoning']['effort'],'low')
+  self.assertEqual(captured[1]['max_output_tokens'],4000)
+  self.assertIs(captured[1]['store'],False)
 
 if __name__=='__main__': unittest.main()

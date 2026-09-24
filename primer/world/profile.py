@@ -2,6 +2,12 @@
 from world import WorldError
 import time
 
+def validate_nickname(name, allow_empty=False):
+ """Validate without mutating state, before any relationship-reset operation."""
+ if not isinstance(name,str) or (not name.strip() and not allow_empty) or len(name)>40 or any(c.isdigit() for c in name) or any(c in name for c in '@:/\\\n\r'):
+  raise WorldError('invalid_text')
+ return name.strip()
+
 class Profile:
  def __init__(self,app): self.app=app
  def get(self):
@@ -26,7 +32,7 @@ class Profile:
    s['profile_setup_approval']={'version':'supervised-it-2026-09-19','guardian':True,'assent':True,'at':time.time()}
   return profile
  def nickname(self,name,allow_empty=False):
-  if not isinstance(name,str) or (not name.strip() and not allow_empty) or len(name)>40 or any(c.isdigit() for c in name) or any(c in name for c in '@:/\\\n'): raise WorldError('invalid_text')
+  name=validate_nickname(name,allow_empty=allow_empty)
   with self.app.world.transaction(self.app.ID) as s:
    p=s.get('companion_profile')
    if not p: raise WorldError('profile_required')
