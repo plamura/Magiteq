@@ -1,52 +1,55 @@
-NEW: Founding story + background Wizard — read STORY_REHEARSAL.md.
-NUOVO: Storia delle origini + Mago in sottofondo — leggi STORY_REHEARSAL.md.
-Adult-only fictional-child trial: python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
-
-LATEST: Read PROFILE_AND_CHARACTER.md first. Save the profile before starting voice.
-ULTIMO AGGIORNAMENTO: leggi PROFILE_AND_CHARACTER.md e salva il profilo prima della voce.
-
-NEW: PLAYABLE GARDEN + OPTIONAL VOICE
-Read PLAY_AND_VOICE.md first for the new controls and voice setup.
-
-PRIMER — VISIBLE WORLD / MONDO VISIBILE
+PRIMER MAGO V2 — 2026-09-24
 
 ENGLISH
-1. Extract this whole folder. Keep its files together.
-2. Open a terminal in this folder and run:
-       python3 start.py
-   On Windows, if needed: py start.py
-3. Your browser should open automatically. Otherwise open the complete link printed in the terminal.
-4. Leave the terminal running while you explore. Press Ctrl+C in it to stop.
+1. Stop the older demo with Ctrl+C in its terminal.
+2. Extract this ZIP into its own new folder: primer-mago-v2.
+3. Open a terminal inside that folder and run:
+       python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
+4. Enter your API key at the hidden terminal prompt. If OPENAI_API_KEY is already set,
+   there is no prompt. Never put the key in the browser or send it in a chat.
+5. In the browser, save Adult rehearsal setup: fictional age 7–11, Italian or English,
+   and Lumi's gender/voice. Confirm that an adult is performing the fictional child.
+6. Enable Background Wizard memory, then Talk with the Wizard / Parla con il Mago.
+   Use fictional details. Let him get acquainted and offer an introduction. Choose
+   Visit Lumi, then manually start voice in Lumi's house.
+7. When finished, stop voice and let memory saving finish before stopping the terminal.
 
-Try this:
-- Enter Your house. Add a fictional object, then make it private.
-- Invite Lumi. Open “Check privacy” and select Lumi: the private object is absent.
-- Switch the view back to You. Make the object visible and check Lumi's view again.
-- Try “Leave this for me”, allow Lumi to edit, then try a Lumi edit: it is rejected.
-- Return to the Garden and summon the Wizard. Share one fictional notebook entry.
-- Enter Lumi's house through the explicitly rehearsed invitation.
-- Stop and restart: your objects and notes remain; invitations end.
+The new default background editor uses gpt-5.4 with medium reasoning and incurs extra
+API charges when memory is enabled. For the previous lower-cost model, add:
+       --observer-quality economy
 
-This is an adult-operated local test, not a child-ready app. Characters and invitations are
-rehearsed using buttons. Optional live AI voice: see PLAY_AND_VOICE.md. Do not enter real children's information.
-The local link gives control of the demo: keep it private. Do not expose the server to the Internet.
-Python 3 is required; no extra Python packages are needed. Node.js is only needed for optional UI tests.
-If the default port is busy, use: python3 start.py --port 0
-Data stays in local-data/garden.db. To reset, stop the program and remove the local-data folder.
-Removing that folder deletes this demo's stored world and notes; it is not forensic secure erasure.
+Check the extracted version without a key:
+       python3 start.py --version
+Expected: Primer Mago v2 (2026-09-24).
+
+STORY_REHEARSAL.md explains what changed, costs, diagnostics and how to reuse an existing
+adult story-rehearsal state folder without losing learned memories. EDITORIAL_DIRECTION.md
+explains the character rewrite. Live voice and literary quality still need a listening trial.
 
 ITALIANO
-1. Estrai tutta la cartella. Tieni insieme i file.
-2. Apri un terminale nella cartella ed esegui:
-       python3 start.py
-   Su Windows, se necessario: py start.py
-3. Il browser dovrebbe aprirsi da solo. Altrimenti apri il collegamento completo stampato nel terminale.
-4. Lascia aperto il terminale mentre provi il mondo. Premi Ctrl+C per fermare il programma.
+1. Ferma la vecchia demo con Ctrl+C nel suo terminale.
+2. Estrai questo ZIP in una cartella nuova: primer-mago-v2.
+3. Apri un terminale in quella cartella ed esegui:
+       python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
+4. Inserisci la chiave API nel terminale: mentre la digiti non si vede. Se è già impostata
+   in OPENAI_API_KEY, non viene richiesta. Non inserirla nel browser o in una chat.
+5. Nel browser salva la configurazione: simulazione con adulto, età inventata di 7–11 anni,
+   lingua italiana o inglese, genere e voce di Lumi. Conferma che stai recitando tu.
+6. Attiva la memoria con Mago in sottofondo, poi Parla con il Mago. Usa dettagli inventati.
+   Lascia che vi conosciate e che proponga una presentazione. Scegli Visita Lumi, poi
+   avvia tu la voce nella sua casa: il microfono non si riaccende automaticamente.
+7. Alla fine, termina la voce e lascia completare il salvataggio prima di chiudere il programma.
 
-Prova a entrare nella tua casa, aggiungere un oggetto inventato e renderlo privato. Invita Lumi,
-poi apri “Controlla la privacy” e scegli Lumi: l'oggetto privato non compare.
-Torna alla vista “Tu” per modificare gli oggetti. Prova le protezioni, gli inviti e il taccuino.
-Gli oggetti e gli appunti restano dopo il riavvio; gli inviti terminano.
+Il nuovo modello predefinito per la memoria è gpt-5.4 con ragionamento medio: comporta
+costi API aggiuntivi. Per usare il precedente modello più economico, aggiungi al comando:
+       --observer-quality economy
 
-È una prova locale per adulti: voce AI facoltativa: vedi PLAY_AND_VOICE.md. I personaggi sono azionati da te.
-Non inserire informazioni reali sui bambini e non condividere il collegamento locale.
+Per verificare la versione: python3 start.py --version
+Risultato atteso: Primer Mago v2 (2026-09-24).
+
+La cartella nuova permette di riprovare il primo incontro. Puoi conservare la tua vecchia
+cartella di dati separatamente. STORY_REHEARSAL.md spiega anche come riutilizzarla: i
+nuovi testi dei personaggi si aggiornano senza cancellare ricordi e mentalità acquisiti.
+
+Python 3 è sufficiente: non servono pacchetti aggiuntivi. È una prova locale con adulto.
+Il collegamento locale dà controllo sulla demo: tienilo privato.

@@ -1,14 +1,14 @@
-# Lumi's founding story — adult rehearsal
+# Primer Mago v2 — adult rehearsal (2026-09-24)
 
-This update implements Piero's researcher/child/refuge story and the Wizard's lost
-identity. The target character age is 7–11. Only an adult playing a fictional child
+This update repairs the live-context update path and deepens the Mago/Lumi founding
+characters within Piero's researcher/child/refuge story. The target character age is 7–11. Only an adult playing a fictional child
 may use this new mode while child privacy/provider readiness remains unresolved.
 The previous supervised-teen path is retained separately; this mode does not relax it.
 
 ## Start here
 
 Use a fresh folder for this story, not an existing child's or adult tester's history.
-From the extracted `primer-world` folder:
+From the newly extracted **`primer-mago-v2`** folder (keep it separate from the older `primer-world`):
 
 ```sh
 python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
@@ -41,12 +41,44 @@ Use the same state folder next time. Four voice starts per hour and five minutes
 voice session remain enforced locally; Wizard and Lumi each count as a start. Changing
 rooms or hiding the page stops audio. Noisy-room mode starts with microphone muted.
 
+## Changes in this version
+
+- Realtime context updates include the required session type. A new revision is considered
+  active only after the provider acknowledges the matching instructions. A rejected update
+  or a missing acknowledgement pauses live context sync for that call, while voice and the
+  background editor can continue. Saved memories still load at the next encounter.
+- Audio playback, response generation and user speech are tracked separately. Tool replies
+  wait for a suitable boundary. A response already in progress is not a reason to close the
+  call. A transient connection loss has an eight-second recovery window; the microphone is
+  never reopened automatically. Stop, page hiding, room changes and the five-minute limit
+  still close capture. The diagnostics panel contains event/error codes, not provider prose.
+- An expired introduction no longer leaves the start button locked. Pending memory work
+  allows an invitation retry; a permanent failure allows a new manually started call.
+- The Mago's missing earlier autobiography is distinct from his remembered life with Lumi.
+  He knows Lumi's age/gender and remembers specific shared experiences. His care and humour
+  have reasons. In Italian his name is Mago. Both actors have original, fuller soul,
+  founding-memory and mindset material; see `EDITORIAL_DIRECTION.md`.
+- His encounter direction calls for meaningful attention to a volunteered detail, a concrete
+  account of Lumi and a reason these two might enjoy meeting. The invitation tool requires
+  those three pieces of context. The server validates their structure, not their literary
+  merit or truth: semantic grounding still depends on model behaviour.
+- The background editor distinguishes a particular shared event, a tentative interpretation,
+  and a specific change to the character's outlook. It writes in the actor's language and
+  revises established entries instead of reducing each encounter to generic interests.
+- Empty observer patches do not churn the live briefing version. Each briefing's instructions
+  and revision come from one snapshot. Invalid nickname edits preserve existing state; a
+  deliberate relationship reset revokes outstanding invitations.
+
+The missing session type plus the old "close on any API error" handler are a concrete
+failure path consistent with early disconnects. We have not captured the reported live
+calls, so this is not a confirmed diagnosis of every disconnect.
+
 ## What is implemented
 
 - Fixed, authored founding lore adapted to the configured fictional age/gender/language;
   initialization is deterministic, not a fresh unconstrained origin invented on every run.
 - Separate soul, memories, and mindset for Lumi and the Wizard. Their soul and founding
-  memories are protected from observer rewrites. The initial mindset is small, with an
+  memories are protected from observer rewrites. The founding mindset now has specific motives, with an
   implicit wish to belong rather than a demand to become human through a visitor's love.
 - Wizard-first conversation and explicit introduction at Lumi's house. Only the preferred
   name crosses the introduction boundary. Lumi discovers interests through her own meeting.
@@ -82,6 +114,17 @@ SQLite remains authoritative and next startup rebuilds mirrors. Editing the mirr
 hand does not change the running character. The rare soul revisions are authored changes,
 not arbitrary changes proposed by the observer.
 
+An existing **adult story-rehearsal** folder can be reused by passing its full path to
+`--state-dir`. Stop the older program first. Make a private backup of the entire state
+folder if you want an unchanged copy. On startup this version upgrades the authored soul,
+founding memories and founding mindset to revision 2, increments the state version, and
+refreshes the JSON mirrors. Learned memories, current mindset, nickname, world objects and
+whether Lumi has already been introduced are preserved. The upgrade runs only once. It
+does not translate or rewrite older learned entries. To rehearse the new first encounter
+from the beginning, use the fresh folder in the command above; keep old data separate.
+
+`python3 start.py --version` prints `Primer Mago v2 (2026-09-24)` without asking for a key.
+
 The background editor is a technical role associated with the Wizard design. It works
 on the speaking character's perspective; it does not make the visible Wizard omniscient
 or grant Lumi access to a conversation she did not attend.
@@ -98,16 +141,33 @@ tools or author secrets. Local data is unencrypted and inspectable by the comput
 This is an adult-owned loopback prototype, not authenticated child accounts.
 
 Voice remains `gpt-realtime-2.1`. Input transcription uses `gpt-4o-mini-transcribe` only
-with memory enabled. The background editor defaults to `gpt-5-mini`, low reasoning,
-strict JSON output, maximum 4,000 output tokens and 12 requests per session. A custom
-`PRIMER_OBSERVER_MODEL` must support Responses, strict structured outputs and low reasoning.
-API access to these models must be enabled in your account. Token/request bounds are not
-an exact euro budget or a company-wide billing cap; use provider spending controls too.
-No paid API calls were made during development of this update.
+with memory enabled. The default **literary** background preset is now `gpt-5.4`, medium
+reasoning, strict JSON output and a maximum of 6,000 output tokens per request. This costs
+more than the previous editor and is a quality hypothesis to test, not a guarantee.
+The previous economy configuration remains available:
+
+```sh
+python3 start.py --voice --story --observer-quality economy --port 0 --state-dir ./story-rehearsal
+```
+
+Economy uses `gpt-5-mini`, low reasoning, maximum 4,000 output tokens. Both presets have
+at most 12 observer requests per voice session and bounded transcript batches. No observer
+requests run when background memory is off. The preset prints at launch; the inspector
+reports the active model once an observer exists. `PRIMER_OBSERVER_MODEL`, if set, overrides
+the preset's model; it must support Responses, strict structured output and that preset's
+reasoning effort. Model access must be enabled in the API account.
+
+For scale only: at the GPT-5.4 standard rates checked on 2026-09-24 ($2.50/million input,
+$15/million output tokens), twelve requests each with 5,000 input tokens and 3,000 billed
+output tokens would cost about **$0.69 for the observer alone**. Input size, reasoning
+usage, caching and number of calls change this; voice/transcription are additional. This
+illustration is not an enforced euro budget or company-wide billing cap. No paid API calls
+were made during development of this update.
 
 References verified for this implementation:
 - https://developers.openai.com/api/docs/guides/realtime-conversations
 - https://developers.openai.com/api/docs/guides/structured-outputs
+- https://developers.openai.com/api/docs/models/gpt-5.4
 - https://developers.openai.com/api/docs/models/gpt-5-mini
 - https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe
 
@@ -139,12 +199,15 @@ References verified for this implementation:
 ## Review and evidence
 
 Run `python3 -m unittest discover -s . -p 'test*.py'`, `node check_ui.cjs`,
-`node check_voice.cjs`, and `node check_story.cjs`. These use synthetic fixtures and
-mock providers. The integration suite covers the adult-only gate, Wizard-first voice,
-explicit introduction, refusal, identity-stop revocation, observer opt-out, scoped
-knowledge, background commit, restart, invitation restoration, and deletion of mirrors.
-Independent code review identified and informed fixes for identity invitation revocation,
-retrying a pending introduction, nickname-reset labeling, and export serialization.
+`node check_voice.cjs`, `node check_story.cjs`, and `node check_realtime.cjs`.
+The 83 Python tests and four mocked JavaScript checks pass with synthetic fixtures and
+mock providers. Coverage includes migration without relationship loss, stale proposal
+rejection, one-snapshot briefing consistency, default/economy request settings, nickname
+validation before reset, invitation revocation, session-update acknowledgements and
+rejection, generation/playback races, transient disconnection and microphone shutdown.
+Independent review found and informed fixes for missing Lumi cast facts in the Mago's
+context, expired invitation lockout, invalid-nickname data loss and reset revocation.
+These checks verify software behaviour, not the quality of the generated conversations.
 
 For a listening trial, use three adult encounters: establish one interest/shared question;
 restart and see whether Lumi spontaneously connects to it; then correct the interest and
