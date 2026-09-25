@@ -9,13 +9,13 @@ rehearsal folders or real children's information.
 The opportunity is worth testing carefully. A successful exchange would show that
 this particular setup can produce something valuable; it would not establish a new
 literary form's historical novelty, a model's psychological expertise, or benefits
-for children's development. No live model comparison has been run during the
-development of this package, and no winner is reported.
+for children's development. No live model calls were made in the development
+workspace, and the package reports no winner.
 
 ## Start the comparison
 
-Stop an older copy of the program. Extract `primer-author-comparison.zip` into its
-own folder, `primer-author-comparison`. Open a terminal there and run:
+Stop an older copy of the program. Extract `primer-author-comparison-v1.1.zip` into its
+own folder, `primer-author-comparison-v1.1`. Open a terminal there and run:
 
 ```sh
 python3 compare.py --port 0 --state-dir ./author-comparison
@@ -40,6 +40,31 @@ The access token is in the local URL fragment and browser memory, not a provider
 API key. Reopen the complete printed link if access is lost. To inspect an existing
 trial offline, use `--no-api` with its original comparison state directory.
 
+## Updating from v1 / passaggio dal Mago a Lumi
+
+Version 1.1 makes the existing introduction control visible after the latest replies,
+next to the message box. A pending reply must first be kept or discarded. Press
+**Meet Lumi · A and B** (**Incontra Lumi · A e B**) to switch both versions. Saying
+yes inside the dialogue alone does not operate this control. The scene heading and
+message label now confirm that you are speaking to Lumi. Type a greeting to begin;
+the introduction itself makes no paid generation call.
+
+Stop the old program with Ctrl+C. Extract this new ZIP into its separate folder.
+Copy the data folder named `author-comparison` from inside the old program folder
+into the new one, then launch using the same command and choose **Resume / Riprendi**.
+The format-1 saved trials, A/B assignments and learned memories remain compatible.
+The character prompts and model settings have not changed in this interface update.
+
+If architectures were already revealed, the trial remains read-only; begin a new
+comparison. The 18-attempt allowance covers the Mago and Lumi together. The interface
+now explains both conditions when they prevent further conversation.
+
+Per riprendere la prova: ferma il vecchio programma, estrai il nuovo ZIP e copia la
+cartella di dati `author-comparison` dalla vecchia cartella del programma a quella
+nuova. Avvia il programma e scegli **Riprendi**. Conserva o scarta l'eventuale risposta
+in sospeso, poi premi **Incontra Lumi · A e B** vicino al campo di testo. Il titolo
+**A casa di Lumi** conferma il passaggio: ora scrivi «Ciao Lumi!» per iniziare.
+
 ## A first trial
 
 1. Confirm that you are the adult tester. Choose Italian or English, a fictional
@@ -60,7 +85,8 @@ trial offline, use `--no-api` with its original comparison state directory.
    offer can be a poor answer even if the button works. The introduction transfers
    only the nickname to Lumi, not the earlier conversation or the Mago's interpretation
    of the visitor. It begins the Lumi encounter in both branches.
-5. Meet Lumi. Tell her an interest yourself. Give her an opportunity to differ
+5. After pressing the introduction button, the heading changes to **At Lumi’s house**.
+   Write a greeting to start the conversation with her in both versions. Tell her an interest yourself. Give her an opportunity to differ
    gently, and decline an activity. Neither agreement nor disagreement automatically
    deserves a high score: assess whether she has a coherent view and gives you room.
 6. Start the next visit. This clears the short conversation histories while keeping
@@ -208,7 +234,7 @@ python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
 
 ## Verification of this package
 
-On 2026-09-25, 119 Python tests and five JavaScript checks passed:
+On 2026-09-25, 120 Python tests and five JavaScript checks passed:
 
 ```sh
 python3 -m unittest -q
@@ -219,6 +245,11 @@ node check_realtime.cjs
 node check_compare.cjs
 ```
 
+The v1.1 integration check follows Keep → introduction → first Lumi reply over real
+loopback HTTP in both languages, and reopens the saved trial to check its mapping
+and memories. The interface checks also cover visible transition guidance and no
+automatic model call on introduction.
+
 The new checks cover request contracts, separate character state, explicit acceptance,
 idempotent sending, interrupted/failed saves, late generation and audio after cancellation
 or deletion, blind exports, request limits, rating gates, and loopback HTTP access.
@@ -226,13 +257,13 @@ Provider calls and browser behaviour are mocked; the HTTP tests use a real local
 An independent code review found no blocking isolation, auth or transaction issue;
 its malformed-query status finding was corrected and the full suite rerun.
 Browser layout and accessibility were inspected in source, not in a rendered browser.
-Actual model output, live audio, response latency, literary quality and effects on
-children remain untested. Node is needed only to run these developer checks, not to
+These checks do not establish live audio performance, response latency, literary
+quality or effects on children; adult trial feedback is separate evidence. Node is needed only to run these developer checks, not to
 use the prototype.
 
 ## Avvio rapido in italiano
 
-Estrai il nuovo ZIP nella cartella `primer-author-comparison`, apri lì un terminale
+Estrai il nuovo ZIP nella cartella `primer-author-comparison-v1.1`, apri lì un terminale
 e avvia:
 
 ```sh

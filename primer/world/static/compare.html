@@ -46,13 +46,18 @@
         <div><p class="eyebrow" data-i18n="trialTag">02 · ASCOLTA LE DIFFERENZE</p><h2 id="trial-title"></h2><p id="trial-meta" class="fine"></p></div>
         <span id="blind-label" class="pill"></span>
       </div>
-      <div class="encounter-bar"><p id="encounter-note"></p><div class="actions"><button id="introduce" type="button" data-i18n="introduce">Accetto la presentazione a Lumi</button><button id="return" type="button" data-i18n="return">Inizia l'incontro successivo</button></div></div>
+      <div class="encounter-bar"><p id="encounter-note"></p></div>
       <div id="rounds" class="rounds" aria-label="Scambi conservati"></div>
       <section id="job-panel" class="panel draft" hidden aria-labelledby="job-title" aria-busy="false">
         <p class="eyebrow" data-i18n="draftTag">SCAMBIO PROPOSTO · ANCORA DA CONSERVARE</p><h2 id="job-title"></h2><p id="job-note"></p>
         <div id="draft-replies" class="pair"></div>
         <div class="actions"><button id="accept" type="button" class="primary" data-i18n="accept">Conserva questo scambio</button><button id="cancel" type="button" data-i18n="discard">Scarta questo scambio</button></div>
         <p class="fine" data-i18n="draftNote">Solo uno scambio conservato entra nella storia e nelle memorie. Scartarlo non annulla necessariamente il costo delle richieste già avviate.</p>
+      </section>
+      <section id="encounter-controls" class="panel encounter-controls" aria-labelledby="scene-title">
+        <h2 id="scene-title"></h2>
+        <p id="scene-help" class="fine"></p>
+        <div class="actions"><button id="introduce" type="button" class="primary" data-i18n="introduce" aria-describedby="scene-help">Incontra Lumi · A e B</button><button id="return" type="button" data-i18n="return" aria-describedby="scene-help">Inizia l'incontro successivo</button></div>
       </section>
       <form id="turn-form" class="panel composer">
         <label for="message" id="message-label" data-i18n="messageLabel">Che cosa dice il tuo personaggio?</label>

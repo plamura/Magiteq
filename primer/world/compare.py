@@ -16,7 +16,7 @@ from compare_core import Comparison, CompareError, MAX_TURNS, MAX_SPEECH
 from compare_provider import ProviderError, _decode_json
 from comparison_cases import CASES, RUBRIC
 
-VERSION = 'Primer Author Comparison v1 (2026-09-25)'
+VERSION = 'Primer Author Comparison v1.1 (2026-09-25)'
 ROOT = Path(__file__).resolve().parent
 STATIC = {'/': ('compare.html', 'text/html; charset=utf-8'),
           '/compare.js': ('compare.js', 'text/javascript; charset=utf-8'),

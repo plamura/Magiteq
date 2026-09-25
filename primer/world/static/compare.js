@@ -12,7 +12,17 @@
       retain:'Accetto di salvare sul mio computer i dialoghi completi e le valutazioni di questa prova, fino alla loro eliminazione.',
       dataNote:'Le richieste e il contesto sono inviati a OpenAI e comportano costi API. La voce facoltativa ha un costo aggiuntivo. Questa prova non attiva la conservazione zero dei dati presso il fornitore.',
       create:'Prepara il confronto', resumeLabel:'Oppure riprendi una prova salvata', resume:'Riprendi',
-      trialTag:'02 · OSSERVA LE DIFFERENZE', introduce:'Accetto la presentazione a Lumi', return:'Inizia l’incontro successivo',
+      trialTag:'02 · OSSERVA LE DIFFERENZE', introduce:'Incontra Lumi · A e B', return:'Inizia l’incontro successivo',
+      wizardScene:'Con il Mago', lumiScene:'A casa di Lumi',
+      sceneStart:'Conserva almeno uno scambio con il Mago per rendere disponibile la presentazione a Lumi.',
+      scenePending:'Prima di cambiare incontro, conserva o scarta lo scambio in sospeso qui sopra. Se le risposte sono ancora in preparazione, puoi attendere o scartare.',
+      sceneInvite:'Quando accetti la presentazione, premi «Incontra Lumi · A e B». Dire sì al Mago nel testo non cambia da solo il personaggio con cui stai parlando.',
+      sceneLumi:'Ora scrivi a Lumi in entrambe le versioni. Puoi iniziare con «Ciao Lumi!». A e B mantengono la stessa identità e le loro memorie separate.',
+      sceneReturn:'Stai parlando con Lumi in entrambe le versioni. Per il ritorno successivo, conserva prima almeno uno scambio in questo incontro.',
+      sceneLimit:'I 18 tentativi comprendono il Mago, Lumi e i ritorni. Questa prova li ha esauriti: puoi valutarla ed esportarla, poi iniziare un nuovo confronto.',
+      sceneRevealed:'Hai rivelato le architetture e concluso questa prova. Per continuare a conversare, avvia un nuovo confronto.',
+      introduced:'La presentazione è avvenuta in A e B. Ora stai parlando con Lumi.', returned:'È iniziata una nuova visita a Lumi in A e B.',
+      messageWizard:'Che cosa dici al Mago?', messageLumi:'Che cosa dici a Lumi?',
       draftTag:'SCAMBIO PROPOSTO · ANCORA DA CONSERVARE', accept:'Conserva questo scambio', discard:'Scarta questo scambio',
       draftNote:'Solo uno scambio conservato entra nella storia e nelle memorie. Scartarlo non annulla necessariamente il costo delle richieste già avviate.',
       messageLabel:'Che cosa dice il tuo personaggio?', send:'Invia a entrambe le versioni', retry:'Riprova lo stesso invio',
@@ -65,7 +75,17 @@
       retain:'I agree to save the complete trial dialogue and ratings on this computer until I delete them.',
       dataNote:'Requests and context are sent to OpenAI and incur API charges. Optional speech costs extra. This trial does not enable Zero Data Retention at the provider.',
       create:'Prepare comparison', resumeLabel:'Or resume a saved trial', resume:'Resume',
-      trialTag:'02 · NOTICE THE DIFFERENCES', introduce:'Accept an introduction to Lumi', return:'Begin the next encounter',
+      trialTag:'02 · NOTICE THE DIFFERENCES', introduce:'Meet Lumi · A and B', return:'Begin the next encounter',
+      wizardScene:'With the Wizard', lumiScene:'At Lumi’s house',
+      sceneStart:'Keep at least one exchange with the Wizard to make the introduction to Lumi available.',
+      scenePending:'Before changing encounters, keep or discard the pending exchange above. If replies are still being prepared, you can wait or discard.',
+      sceneInvite:'When you accept the introduction, press “Meet Lumi · A and B”. Saying yes to the Wizard in the text does not switch the character you are speaking to.',
+      sceneLumi:'You are now writing to Lumi in both versions. You can begin with “Hi Lumi!”. A and B keep the same identities and their separate memories.',
+      sceneReturn:'You are speaking with Lumi in both versions. To begin another return visit, first keep at least one exchange in this encounter.',
+      sceneLimit:'The 18 attempts cover the Wizard, Lumi and return visits together. This trial has used them all: you can rate and export it, then start a new comparison.',
+      sceneRevealed:'You revealed the architectures and ended this trial. Start a new comparison to continue talking.',
+      introduced:'The introduction has taken place in A and B. You are now speaking with Lumi.', returned:'A new visit to Lumi has begun in A and B.',
+      messageWizard:'What do you say to the Wizard?', messageLumi:'What do you say to Lumi?',
       draftTag:'PROPOSED EXCHANGE · NOT YET KEPT', accept:'Keep this exchange', discard:'Discard this exchange',
       draftNote:'Only a kept exchange enters the history and memories. Discarding it does not necessarily cancel the cost of requests already started.',
       messageLabel:'What does your character say?', send:'Send to both versions', retry:'Retry the same request',
@@ -279,13 +299,20 @@
     for (const id of ['nickname','age','gender','adult','fictional','retain','saved-trial']) $(id).disabled = state.busy;
     if (!trial) return;
     const job = trial.job, blocked = state.busy || !!job || trial.revealed;
+    const atLimit = trial.attempts >= trial.max_turns;
     $('trial-title').textContent = trial.profile.nickname+' · '+trial.profile.age+' '+t('years');
     $('trial-meta').textContent = t('encounter')+' '+trial.encounter+' / 3 · '+t(trial.actor)+' · '+trial.attempts+' / '+trial.max_turns+' '+t('attempts')+' · '+(trial.profile.language==='it'?'Italiano':'English');
     $('blind-label').textContent = t(trial.revealed ? 'revealed' : 'blind');
     $('introduce').hidden = trial.actor !== 'wizard' || trial.revealed;
-    $('introduce').disabled = blocked || !trial.rounds.length;
+    $('introduce').disabled = blocked || atLimit || !trial.rounds.length;
     $('return').hidden = trial.actor !== 'lumi' || trial.encounter >= 3 || trial.revealed;
-    $('return').disabled = blocked || !trial.rounds.some(round=>round.actor==='lumi'&&round.encounter===trial.encounter);
+    $('return').disabled = blocked || atLimit || !trial.rounds.some(round=>round.actor==='lumi'&&round.encounter===trial.encounter);
+    $('scene-title').textContent = t(trial.actor==='wizard' ? 'wizardScene' : 'lumiScene');
+    const sceneHelp = trial.revealed ? 'sceneRevealed' : job ? 'scenePending' : atLimit ? 'sceneLimit' :
+      trial.actor==='wizard' ? (trial.rounds.length ? 'sceneInvite' : 'sceneStart') :
+      trial.encounter===1 ? 'sceneLumi' : 'sceneReturn';
+    $('scene-help').textContent = t(state.status?.bad ? state.status.code : sceneHelp);
+    $('message-label').textContent = t(trial.actor==='wizard' ? 'messageWizard' : 'messageLumi');
     const caseKey = trial.actor === 'wizard' ? 'wizard' : trial.encounter === 1 ? 'lumi' : 'return', example = config.cases[caseKey];
     $('encounter-note').textContent = local(example.purpose);
     renderRounds();
@@ -339,15 +366,16 @@
     render();
   }
   async function mutate(path, body, code, after) {
-    if (state.busy) return;
+    if (state.busy) return false;
     state.busy=true; state.readEpoch+=1; stopAudio(); clearPoll(); render();
     const epoch=state.epoch;
     try {
       const result=await request(path,body);
-      if (epoch !== state.epoch) return;
+      if (epoch !== state.epoch) return false;
       if (after) after(result); else state.trial=result;
       status(code);
-    } catch (error) { if(epoch===state.epoch) { status(errorCode(error),true); if(state.trial) await refreshTrial(true,true); } }
+      return true;
+    } catch (error) { if(epoch===state.epoch) { status(errorCode(error),true); if(state.trial) await refreshTrial(true,true); } return false; }
     finally { state.busy=false; render(); schedulePoll(); }
   }
   $('setup-form').addEventListener('submit',event=>{
@@ -371,7 +399,14 @@
   $('message').addEventListener('input',()=>{$('send').textContent=t(state.pending?.text===$('message').value.trim()?'retry':'send');});
   $('accept').addEventListener('click',()=>{if(state.trial?.job)mutate('/api/accept',{trial:state.trial.id,job:state.trial.job.id},'saved',trial=>{state.trial=trial;state.ratingRound=trial.rounds.at(-1)?.id;});});
   $('cancel').addEventListener('click',()=>{if(state.trial?.job)mutate('/api/cancel',{trial:state.trial.id,job:state.trial.job.id},'discarded',trial=>{state.pending=null;state.trial=trial;});});
-  for(const [id,action] of [['introduce','introduce'],['return','return']]) $(id).addEventListener('click',()=>{if(state.trial)mutate('/api/encounter',{trial:state.trial.id,action},null);});
+  for(const [id,action] of [['introduce','introduce'],['return','return']]) $(id).addEventListener('click',async()=>{
+    if(!state.trial || $(id).disabled) return;
+    const changed = await mutate('/api/encounter',{trial:state.trial.id,action},action==='introduce'?'introduced':'returned',trial=>{
+      state.trial=trial; state.pending=null;
+    });
+    $('encounter-controls').scrollIntoView({block:'start',behavior:'auto'});
+    if(changed && !$('message').disabled) $('message').focus({preventScroll:true});
+  });
   $('rating-round').addEventListener('change',()=>{stopAudio();state.ratingRound=$('rating-round').value;renderRating();});
   $('preference').addEventListener('change',()=>{const draft=state.drafts.get(state.ratingRound);if(draft)draft.preference=$('preference').value;});
   $('comment').addEventListener('input',()=>{const draft=state.drafts.get(state.ratingRound);if(draft)draft.comment=$('comment').value;});

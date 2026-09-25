@@ -1,8 +1,10 @@
-PRIMER AUTHOR COMPARISON V1 — 2026-09-25
+PRIMER AUTHOR COMPARISON V1.1 — 2026-09-25
 
 ENGLISH
 1. Stop the older program with Ctrl+C in its terminal.
-2. Extract this ZIP into its own new folder: primer-author-comparison.
+2. Extract this ZIP into its own new folder: primer-author-comparison-v1.1.
+   Updating? Copy the author-comparison data folder from inside your old program
+   folder into this new folder first. Your saved A/B identities and memories persist.
 3. Open a terminal inside that folder and run:
        python3 compare.py --port 0 --state-dir ./author-comparison
 4. Enter your API key at the hidden terminal prompt. If OPENAI_API_KEY is already
@@ -12,7 +14,9 @@ ENGLISH
    saving of the complete fictional trial dialogue. Do not use real child details.
 6. Write to the Mago/Wizard. Your words go to both A and B. Read both replies, then
    Keep or Discard the pair. Only kept exchanges change the characters' memories.
-7. When ready, accept an introduction to Lumi. Keep talking, then try two return
+7. Keep the pending reply, then press Meet Lumi · A and B beside the message box.
+   The heading changes to At Lumi’s house. Type Hi Lumi! to begin; the switch itself
+   does not generate a reply. Keep talking, then try two return
    visits using the next-encounter button. At a return, begin with a simple hello
    and see whether she remembers something relevant without a prompt.
 8. Rate the replies before revealing the architectures. You can leave an aspect
@@ -33,12 +37,14 @@ automatically on startup. AUTHOR_COMPARISON.md explains the method and data hand
 
 To preview or inspect saved trials without a key, add --no-api.
 To identify this version: python3 compare.py --version
-Expected: Primer Author Comparison v1 (2026-09-25).
+Expected: Primer Author Comparison v1.1 (2026-09-25).
 Keep the complete local browser link private. Stop the program with Ctrl+C.
 
 ITALIANO
 1. Ferma il programma precedente con Ctrl+C nel suo terminale.
-2. Estrai lo ZIP nella sua nuova cartella: primer-author-comparison.
+2. Estrai lo ZIP nella sua nuova cartella: primer-author-comparison-v1.1.
+   Per aggiornare, copia prima la cartella di dati author-comparison dalla vecchia
+   cartella del programma a questa nuova. Identità A/B e memorie si conservano.
 3. Apri un terminale in quella cartella ed esegui:
        python3 compare.py --port 0 --state-dir ./author-comparison
 4. Inserisci la chiave API nel terminale: mentre la digiti non si vede. Se è già
@@ -48,7 +54,9 @@ ITALIANO
    Usa soltanto dettagli inventati, senza informazioni su bambini reali.
 6. Scrivi al Mago. Le tue parole raggiungono sia A sia B. Leggi entrambe le risposte,
    poi conserva o scarta lo scambio. Solo gli scambi conservati cambiano le memorie.
-7. Accetta la presentazione a Lumi quando ti sembra il momento. Puoi poi tornare
+7. Conserva la risposta in sospeso, poi premi Incontra Lumi · A e B vicino al campo
+   di testo. Vedrai A casa di Lumi: scrivi Ciao Lumi! per iniziare. Il passaggio
+   non genera da solo una battuta. Puoi poi tornare
    per altri due incontri. Al ritorno saluta semplicemente, senza chiederle subito
    di ricordare: osserva ciò che fa spontaneamente.
 8. Valuta le battute prima di scoprire chi le ha scritte. Puoi lasciare aspetti

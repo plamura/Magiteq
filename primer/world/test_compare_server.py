@@ -88,6 +88,55 @@ class ComparisonServerTests(unittest.TestCase):
         self.assertEqual(self.request('/api/delete', {'trial': trial})[0], 200)
         self.assertEqual(self.request('/api/state?trial=' + trial)[0], 409)
 
+    def test_introduction_reaches_both_lumis_and_survives_resume(self):
+        for language in ('it', 'en'):
+            with self.subTest(language=language):
+                _, _, raw = self.request('/api/new', {**fictional_profile(), 'language': language})
+                trial = json.loads(raw)['id']
+                mapping = dict(self.engine.trials[trial]['mapping'])
+                _, _, raw = self.request('/api/turn', {'trial': trial, 'request_id': 'wizard', 'text': 'A fictional island.'})
+                job = json.loads(raw)['job']
+                wait_for(lambda: self.engine.state(trial)['job']['status'] == 'ready')
+                status, _, raw = self.request('/api/encounter', {'trial': trial, 'action': 'introduce'})
+                self.assertEqual(status, 409)
+                self.assertEqual(json.loads(raw)['error'], 'finish_pending_exchange')
+                self.request('/api/accept', {'trial': trial, 'job': job})
+                provider_calls = len(self.engine.provider.calls)
+                status, _, raw = self.request('/api/encounter', {'trial': trial, 'action': 'introduce'})
+                state = json.loads(raw)
+                self.assertEqual(status, 200)
+                self.assertEqual(state['actor'], 'lumi')
+                self.assertEqual(state['rounds'][0]['actor'], 'wizard')
+                self.assertNotIn('mapping', state)
+                self.assertEqual(self.engine.trials[trial]['mapping'], mapping)
+                self.assertEqual(len(self.engine.provider.calls), provider_calls)
+                for branch in self.engine.trials[trial]['branches'].values():
+                    self.assertEqual(branch['history'], [])
+                    learned = branch['actors']['lumi']['memories']['learned']
+                    self.assertEqual(len(learned), 1)
+                    self.assertEqual(learned[0]['id'], 'introduction')
+                    self.assertIn('Nina', learned[0]['text'])
+                    self.assertNotIn('island', learned[0]['text'])
+                # Reopen the original format-1 save without a migration or mapping reset.
+                reopened = Comparison(self.temp.name)
+                try:
+                    self.assertEqual(reopened.state(trial)['actor'], 'lumi')
+                    self.assertEqual(reopened.trials[trial]['mapping'], mapping)
+                    self.assertEqual(reopened.state(trial)['turn_count'], 1)
+                finally:
+                    reopened.close()
+                self.engine.provider.calls.clear()
+                _, _, raw = self.request('/api/turn', {'trial': trial, 'request_id': 'lumi', 'text': 'Hi Lumi! A red boat.'})
+                job = json.loads(raw)['job']
+                wait_for(lambda: self.engine.state(trial)['job']['status'] == 'ready')
+                calls = dict(self.engine.provider.calls)
+                self.assertEqual(calls['authored_exchange']['active_actor'], 'lumi')
+                self.assertEqual(calls['continuity_patch']['actor_context']['actor'], 'lumi')
+                self.assertEqual(calls['actor']['messages'], [{'role': 'user', 'content': 'Hi Lumi! A red boat.'}])
+                self.request('/api/accept', {'trial': trial, 'job': job})
+                self.assertEqual(self.engine.state(trial)['rounds'][-1]['actor'], 'lumi')
+                self.assertEqual(set(self.engine.state(trial)['rounds'][-1]['replies']), {'A', 'B'})
+
 
 if __name__ == '__main__':
     unittest.main()

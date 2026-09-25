@@ -24,7 +24,7 @@ function boot({key=true,available=true}={}) {
     setAttribute(key,value){this.attrs[key]=String(value);}removeAttribute(key){delete this.attrs[key];if(key==='src')this.src='';}
     addEventListener(type,handler){(this.handlers[type]??=[]).push(handler);}
     async emit(type){for(const handler of this.handlers[type]||[])await handler({target:this,preventDefault(){}});}
-    click(){return this.emit('click');}focus(){this.focused=true;}pause(){this.paused=true;}load(){}play(){playCount++;this.paused=false;return Promise.resolve();}
+    click(){return this.emit('click');}focus(){this.focused=true;}scrollIntoView(){this.scrolled=true;}pause(){this.paused=true;}load(){}play(){playCount++;this.paused=false;return Promise.resolve();}
     remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);}
   }
   const body=new Element('body');
@@ -94,12 +94,18 @@ function boot({key=true,available=true}={}) {
   const app=boot();await wait();assert.equal(app.calls.length,1);assert.equal(app.nodes.revelation.hidden,true);
   await app.event('setup-form','submit');assert.equal(app.calls.filter(x=>x.path==='/api/new').length,0,'All three opt-ins must be explicit');
   await app.create();assert.equal(app.trial.actor,'wizard');assert.equal(app.nodes.trial.hidden,false);assert.equal(app.commits,0);
+  assert.equal(app.nodes.introduce.disabled,true);assert.match(app.nodes['scene-help'].textContent,/Conserva almeno uno scambio/);
+  assert(html.indexOf('id="encounter-controls"')>html.indexOf('id="job-panel"'),'Scene controls must follow the latest replies');
+  assert(html.indexOf('id="encounter-controls"')<html.indexOf('id="turn-form"'),'Scene controls must be next to the composer');
   const callsBefore=app.calls.length;await app.nodes.suggestions.children[0].click();await wait();assert.equal(app.nodes.message.value,'Spunto wizard');assert.equal(app.calls.length,callsBefore,'Suggestion must not submit automatically');
   app.nodes.message.value='La mia isola ha le ruote.';await app.event('turn-form','submit');
   assert.equal(app.nodes['job-panel'].hidden,false);assert.equal(app.nodes.accept.disabled,true);assert.equal(app.nodes.send.disabled,true);assert.equal(app.commits,0);
   await app.ready();assert.equal(app.nodes.accept.disabled,false);assert.equal(app.nodes.rounds.children.length,0,'Ready drafts must not count as kept exchanges');assert.equal(app.nodes.inspection.textContent,'');assert.equal(app.nodes.mapping.children.length,0);
+  assert.equal(app.nodes.introduce.disabled,true);assert.match(app.nodes['scene-help'].textContent,/conserva o scarta/);
+  await app.event('introduce');assert.equal(app.calls.filter(x=>x.path==='/api/encounter').length,0,'An unresolved draft cannot be bypassed');
   assert(app.nodes['draft-replies'].textContent.includes('<img src=x onerror=bad()>'),'Generated content is plain text');assert(!app.all.some(x=>x.tagName==='IMG'));
   await app.event('accept');assert.equal(app.commits,1);assert.equal(app.trial.rounds.length,1);assert.equal(app.nodes['rating-A-age'].value,'');assert.equal(app.nodes['rating-B-continuity'].value,'');assert.equal(app.listen().disabled,true);assert.equal(app.nodes.reveal.disabled,true);
+  assert.equal(app.nodes.introduce.disabled,false);assert.match(app.nodes['scene-help'].textContent,/Dire sì al Mago/);
   await app.event('rating-form','submit');assert.equal(app.calls.filter(x=>x.path==='/api/rate').length,0,'All N/A is not a rating');
   app.nodes['rating-A-age'].value='5';await app.event('rating-A-age','change');app.nodes.preference.value='A';await app.event('preference','change');await app.event('rating-form','submit');assert.equal(app.calls.filter(x=>x.path==='/api/rate').length,0,'An axis must be scored for both columns');
   await app.rate();const scores=app.calls.find(x=>x.path==='/api/rate').payload.ratings;assert.equal(scores.A.age,4);assert.equal(scores.B.age,3);assert.equal(scores.A.continuity,null);assert.equal(app.listen().disabled,false);assert.equal(app.nodes.reveal.disabled,false);assert.equal(app.plays,0,'Saving ratings must not synthesize or play audio');
@@ -107,7 +113,13 @@ function boot({key=true,available=true}={}) {
   app.listen().click();await wait();app.document.hidden=true;app.documentHandlers.visibilitychange();app.speech[1].resolve();await wait();assert.equal(app.plays,0,'Late speech must not play on a hidden page');app.document.hidden=false;app.documentHandlers.visibilitychange();await wait();
   app.listen().click();await wait();app.speech[2].resolve();await wait();assert.equal(app.plays,1);assert.equal(app.nodes['audio-panel'].hidden,false);
   app.nodes.language.value='en';await app.event('language','change');assert.equal(app.nodes['audio-panel'].hidden,true);assert(app.revoked.length>0);assert.equal(app.nodes['page-title'].textContent,'Two ways to meet Lumi.');assert.equal(app.nodes.suggestions.children[0].textContent,'Spunto wizard','Changing UI language must not silently change the trial language');
+  const callsBeforeIntroduction=app.calls.length;
   await app.event('introduce');assert.equal(app.trial.actor,'lumi');assert.equal(app.nodes.return.disabled,true);
+  assert.equal(app.nodes['scene-title'].textContent,'At Lumi’s house');assert.equal(app.nodes['message-label'].textContent,'What do you say to Lumi?');
+  assert.match(app.nodes['scene-help'].textContent,/writing to Lumi in both versions/);assert.match(app.nodes.status.textContent,/now speaking with Lumi/);
+  assert.equal(app.nodes.message.focused,true);assert.equal(app.nodes['encounter-controls'].scrolled,true);
+  assert.equal(app.trial.rounds[0].actor,'wizard','The earlier Mago comparison remains available');
+  assert.deepEqual(app.calls.slice(callsBeforeIntroduction).map(x=>x.path),['/api/encounter'],'A scene switch must not send text or make a paid generation call');
   app.nodes.message.value='Ciao Lumi.';await app.event('turn-form','submit');await app.ready();await app.event('cancel');assert.equal(app.commits,1,'Discard must never commit memories');assert.equal(app.trial.rounds.length,1);
   app.nodes.message.value='Un altro scambio.';await app.event('turn-form','submit');app.delayState();const oldPoll=app.poll();await wait();await app.event('cancel');app.releaseState();await oldPoll;assert.equal(app.nodes['job-panel'].hidden,true,'A late poll must not resurrect a cancelled draft');
   app.nodes.message.value='Ciao ancora.';app.loseResponse();await app.event('turn-form','submit');assert.equal(app.nodes['job-panel'].hidden,false,'A lost turn response must recover the pending job from read-only state');await app.event('cancel');
