@@ -40,6 +40,11 @@
       generationNote:'Le memorie non cambiano finché non conservi entrambe le risposte. Puoi scartare anche mentre la preparazione è in corso.',
       sendHint:'Scrivi al massimo 2.000 caratteri. Gli spunti riempiono il campo senza inviarlo. Limite: 18 tentativi per prova, inclusi quelli scartati o falliti.',
       revealNote:'Dopo almeno una valutazione puoi rivelare le architetture. La rivelazione conclude la prova: dialoghi e voti non saranno più modificabili.',
+      savedRatings:'Valutazioni salvate', revealSaving:'Attendi il completamento dell’operazione in corso.',
+      revealPending:'C’è ancora uno scambio proposto da conservare o scartare. La valutazione di uno scambio precedente resta salvata. Puoi risolvere quello in sospeso con i pulsanti qui sotto, poi rivelare le architetture.',
+      revealNeedsRating:'Non risulta ancora una valutazione salvata. Valuta almeno un aspetto per A e B, scegli la preferenza complessiva e premi «Salva la valutazione». Conservare lo scambio e salvare la valutazione sono due azioni distinte.',
+      revealReady:'Puoi rivelare le architetture. Questo conclude la prova: dialoghi e voti non saranno più modificabili.',
+      keepPending:'Conserva lo scambio in sospeso', discardPending:'Scarta lo scambio in sospeso', refreshState:'Aggiorna lo stato',
       revealedNote:'Questa prova è conclusa. Puoi ascoltare gli scambi già valutati, esaminare le prospettive o scaricare il resoconto.',
       currentTitle:'Interprete + editor', currentDescription:'L’interprete scrive dalla prospettiva del personaggio; l’editor aggiorna poi memorie e intenzioni. Versione testuale del sistema attuale.',
       authorTitle:'Autore centrale', authorDescription:'L’autore vede i personaggi e la storia, scrive la battuta e propone gli aggiornamenti alla prospettiva del personaggio presente e ai propri appunti.',
@@ -103,6 +108,11 @@
       generationNote:'Memories do not change until you keep both replies. You can also discard while preparation is still running.',
       sendHint:'Write up to 2,000 characters. Suggestions fill the field without sending it. Limit: 18 attempts per trial, including discarded or failed attempts.',
       revealNote:'After at least one rating, you can reveal the architectures. Revealing ends the trial: dialogue and ratings can no longer be edited.',
+      savedRatings:'Saved ratings', revealSaving:'Wait for the current operation to finish.',
+      revealPending:'A proposed exchange still needs to be kept or discarded. Any earlier rating remains saved. You can resolve the pending exchange with the buttons below, then reveal the architectures.',
+      revealNeedsRating:'No saved rating is recorded yet. Score at least one aspect for A and B, choose an overall preference, and press “Save rating”. Keeping an exchange and saving its rating are separate actions.',
+      revealReady:'You can reveal the architectures. This ends the trial: dialogue and ratings can no longer be edited.',
+      keepPending:'Keep pending exchange', discardPending:'Discard pending exchange', refreshState:'Refresh status',
       revealedNote:'This trial has ended. You can listen to rated exchanges, inspect the perspectives, or download the report.',
       currentTitle:'Performer + editor', currentDescription:'The performer writes from the character’s perspective; the editor then updates memories and intentions. A text adaptation of the current system.',
       authorTitle:'Central author', authorDescription:'The author sees the cast and story, writes the line, and proposes updates to the present character’s perspective and the author’s own notes.',
@@ -340,9 +350,15 @@
       suggest.disabled = $('message').disabled; $('suggestions').append(suggest);
     }
     renderRating();
-    $('reveal').disabled = blocked || !trial.rounds.some(round=>round.ratings);
+    const ratedCount = trial.rounds.filter(round=>round.ratings).length;
+    $('reveal').disabled = blocked || ratedCount===0;
     $('reveal').hidden = trial.revealed;
-    $('reveal-note').textContent = t(trial.revealed?'revealedNote':'revealNote');
+    const revealReason = trial.revealed ? 'revealedNote' : state.busy ? 'revealSaving' : job ? 'revealPending' : ratedCount===0 ? 'revealNeedsRating' : 'revealReady';
+    $('reveal-note').textContent = t('savedRatings')+': '+ratedCount+' / '+trial.rounds.length+'. '+t(revealReason);
+    for(const id of ['reveal-accept','reveal-cancel']) $(id).hidden = !job || trial.revealed;
+    $('reveal-accept').disabled = state.busy || job?.status!=='ready';
+    $('reveal-cancel').disabled = state.busy || !job;
+    $('refresh-trial').disabled = state.busy;
     $('new-trial').disabled = state.busy || !!job;
     $('export').disabled = state.busy;
     $('delete').disabled = state.busy; $('delete-yes').disabled = state.busy;
@@ -397,8 +413,22 @@
     await refreshTrial(true);
   });
   $('message').addEventListener('input',()=>{$('send').textContent=t(state.pending?.text===$('message').value.trim()?'retry':'send');});
-  $('accept').addEventListener('click',()=>{if(state.trial?.job)mutate('/api/accept',{trial:state.trial.id,job:state.trial.job.id},'saved',trial=>{state.trial=trial;state.ratingRound=trial.rounds.at(-1)?.id;});});
-  $('cancel').addEventListener('click',()=>{if(state.trial?.job)mutate('/api/cancel',{trial:state.trial.id,job:state.trial.job.id},'discarded',trial=>{state.pending=null;state.trial=trial;});});
+  async function resolveExchange(keep, nearReveal=false) {
+    const trial=state.trial;
+    if(state.busy || !trial?.job || trial.revealed || (keep && trial.job.status!=='ready')) return;
+    const changed=await mutate(keep?'/api/accept':'/api/cancel',{trial:trial.id,job:trial.job.id},keep?'saved':'discarded',incoming=>{
+      state.pending=null; state.trial=incoming;
+      if(keep) state.ratingRound=incoming.rounds.at(-1)?.id;
+    });
+    if(changed && nearReveal) {
+      $('conclusion-title').scrollIntoView({block:'start',behavior:'auto'});
+      ($('reveal').disabled ? $('conclusion-title') : $('reveal')).focus({preventScroll:true});
+    }
+  }
+  $('accept').addEventListener('click',()=>resolveExchange(true));
+  $('cancel').addEventListener('click',()=>resolveExchange(false));
+  $('reveal-accept').addEventListener('click',()=>resolveExchange(true,true));
+  $('reveal-cancel').addEventListener('click',()=>resolveExchange(false,true));
   for(const [id,action] of [['introduce','introduce'],['return','return']]) $(id).addEventListener('click',async()=>{
     if(!state.trial || $(id).disabled) return;
     const changed = await mutate('/api/encounter',{trial:state.trial.id,action},action==='introduce'?'introduced':'returned',trial=>{
@@ -415,7 +445,8 @@
     if(!draft || !draft.preference || !axes.some(axis=>draft.ratings.A[axis]!==null&&draft.ratings.B[axis]!==null)){status('rating_required',true);return;}
     mutate('/api/rate',{trial:state.trial.id,round_id:state.ratingRound,...draft},'ratingSaved');
   });
-  $('reveal').addEventListener('click',()=>{if(state.trial)mutate('/api/reveal',{trial:state.trial.id},null);});
+  $('reveal').addEventListener('click',()=>{if(state.trial && !$('reveal').disabled)mutate('/api/reveal',{trial:state.trial.id},null);});
+  $('refresh-trial').addEventListener('click',()=>refreshTrial());
   $('stop-audio').addEventListener('click',stopAudio);
   $('export').addEventListener('click',async()=>{
     if(state.busy || !state.trial)return; const id=state.trial.id,epoch=state.epoch;

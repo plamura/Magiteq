@@ -243,6 +243,25 @@ class ComparisonTests(unittest.TestCase):
             self.app.rate(body)
         self.rate(identifier)
 
+    def test_saved_rating_survives_pending_exchange_resolution_before_reveal(self):
+        for action in ('accept', 'cancel'):
+            with self.subTest(action=action):
+                self.trial = self.app.new(fictional_profile())['id']
+                first = self.keep()
+                self.rate(first)
+                mapping = copy.deepcopy(self.app.trials[self.trial]['mapping'])
+                ratings = copy.deepcopy(self.app.state(self.trial)['rounds'][0]['ratings'])
+                pending = self.turn('Un’altra idea per la mappa.')
+                with self.assertRaisesRegex(CompareError, 'finish_pending_exchange'):
+                    self.app.reveal({'trial': self.trial})
+                self.assertNotIn('mapping', self.app.state(self.trial))
+                getattr(self.app, action)({'trial': self.trial, 'job': pending})
+                self.assertEqual(self.app.state(self.trial)['rounds'][0]['ratings'], ratings)
+                result = self.app.reveal({'trial': self.trial})
+                self.assertEqual(result['mapping'], mapping)
+                self.assertTrue(result['revealed'])
+                self.assertEqual(result['turn_count'], 2 if action == 'accept' else 1)
+
     def test_failed_disk_write_does_not_commit_acceptance(self):
         job = self.turn()
         before = copy.deepcopy(self.app.trials[self.trial])

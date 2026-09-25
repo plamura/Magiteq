@@ -1,4 +1,4 @@
-# Latest: Primer Author Comparison v1.1 (2026-09-25)
+# Latest: Primer Author Comparison v1.2 (2026-09-25)
 
 The new, separate experiment compares the current actor/editor design adapted to
 text with a central literary author. Both use GPT-5.4 with medium reasoning,
@@ -6,7 +6,7 @@ identical founding characters, independent evolving memories, and anonymous A/B
 labels until you finish rating. This is an adult performing a fictional child
 aged 7–11; it does not import existing companion profiles.
 
-Extract `primer-author-comparison-v1.1.zip`, open a terminal in its folder, and run:
+Extract `primer-author-comparison-v1.2.zip`, open a terminal in its folder, and run:
 
 ```sh
 python3 compare.py --port 0 --state-dir ./author-comparison
@@ -17,17 +17,22 @@ Read **START_HERE.txt** for the short bilingual guide and
 `python3 compare.py --version` identifies this experiment. `--no-api` opens a
 preview or lets you inspect saved trials without requesting a key.
 
-Version 1.1 places **Meet Lumi · A and B** beside the message box, explains when
+Version 1.2 explains why **Reveal architectures** is disabled, shows the saved-rating
+count, and provides explicit Keep/Discard controls for any pending exchange beside
+Reveal. **Refresh status** reads the saved trial without generating dialogue.
+A/B assignments remain fixed throughout a saved trial, including Mago and Lumi.
+
+Version 1.1 placed **Meet Lumi · A and B** beside the message box, explains when
 the transition is blocked, and identifies the active character after the switch.
-To resume a v1 trial, copy the `author-comparison` data folder from your old program
-folder into the new `primer-author-comparison-v1.1` folder before launching.
+To resume a v1 or v1.1 trial, copy the `author-comparison` data folder from your old program
+folder into the new `primer-author-comparison-v1.2` folder before launching.
 
 The original voice program and its launch command remain available below. The
 new experiment uses typed input and optional speech after rating; it does not
 replace the live voice experience or establish which architecture is better.
 
-Verification: 120 Python tests and five mocked JavaScript checks passed, including
-the existing prototype checks. Development verification uses mocked providers and
+Verification for v1.2: 22 comparison Python tests and the mocked comparison UI
+check passed. The v1.1 baseline passed 120 Python tests and five JavaScript checks. Development verification uses mocked providers and
 browser behaviour; live dialogue and listening are assessed in the adult rehearsal.
 See the protocol for the exact commands and review limits.
 

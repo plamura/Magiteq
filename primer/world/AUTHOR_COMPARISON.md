@@ -14,8 +14,8 @@ workspace, and the package reports no winner.
 
 ## Start the comparison
 
-Stop an older copy of the program. Extract `primer-author-comparison-v1.1.zip` into its
-own folder, `primer-author-comparison-v1.1`. Open a terminal there and run:
+Stop an older copy of the program. Extract `primer-author-comparison-v1.2.zip` into its
+own folder, `primer-author-comparison-v1.2`. Open a terminal there and run:
 
 ```sh
 python3 compare.py --port 0 --state-dir ./author-comparison
@@ -40,9 +40,35 @@ The access token is in the local URL fragment and browser memory, not a provider
 API key. Reopen the complete printed link if access is lost. To inspect an existing
 trial offline, use `--no-api` with its original comparison state directory.
 
-## Updating from v1 / passaggio dal Mago a Lumi
+## Version 1.2: why Reveal may be grey
 
-Version 1.1 makes the existing introduction control visible after the latest replies,
+A saved rating is required, and any proposed exchange must also be resolved before
+revealing identities. It is possible to rate an earlier kept exchange while a newer
+proposal is still pending. The earlier rating is saved, but that pending proposal
+blocks Reveal until you explicitly keep or discard it.
+
+The updated conclusion panel shows how many ratings were actually saved and the
+current reason Reveal is unavailable. Keep/Discard buttons beside Reveal resolve a
+pending exchange using the same actions as the draft panel. This never discards,
+keeps or reveals anything automatically. If no rating has been saved, choose an
+overall preference as well as scores for both columns, then press **Save rating**.
+**Refresh status** reloads the saved trial through a read-only local request.
+
+A/B assignments are chosen once per trial and persist across the Mago, Lumi and
+return visits. A new trial can assign different letters. Brevity or eloquence alone
+cannot identify an architecture, and one architecture may write the two characters
+differently. The dialogue instructions and model settings are unchanged in v1.2.
+
+Se Rivela resta grigio dopo aver salvato una valutazione, controlla se c'è ancora
+uno scambio proposto in sospeso: conservalo o scartalo dai pulsanti accanto a Rivela.
+La valutazione precedente resta salvata. Il conteggio distingue voti effettivamente
+salvati da punteggi soltanto selezionati. Con zero valutazioni salvate, scegli anche
+la preferenza complessiva e premi **Salva la valutazione**. Le identità A/B restano
+fisse per tutta la prova, anche nel passaggio dal Mago a Lumi.
+
+## Updating from v1 or v1.1 / passaggio dal Mago a Lumi
+
+Version 1.1 made the existing introduction control visible after the latest replies,
 next to the message box. A pending reply must first be kept or discarded. Press
 **Meet Lumi · A and B** (**Incontra Lumi · A e B**) to switch both versions. Saying
 yes inside the dialogue alone does not operate this control. The scene heading and
@@ -234,7 +260,15 @@ python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
 
 ## Verification of this package
 
-On 2026-09-25, 120 Python tests and five JavaScript checks passed:
+For v1.2, 22 focused Python comparison tests and `node check_compare.cjs` passed.
+The added scenario reproduces a saved rating with another exchange pending, then
+checks both explicit Keep and Discard paths, preservation of the rating and A/B
+mapping, read-only refresh, and reveal after the generation allowance is exhausted.
+An independent review found no blocking issue. These checks use synthetic fixtures
+and mocked model/browser behaviour; no live API or rendered-browser test was run.
+
+
+For the v1.1 baseline on 2026-09-25, 120 Python tests and five JavaScript checks passed:
 
 ```sh
 python3 -m unittest -q
@@ -263,7 +297,7 @@ use the prototype.
 
 ## Avvio rapido in italiano
 
-Estrai il nuovo ZIP nella cartella `primer-author-comparison-v1.1`, apri lì un terminale
+Estrai il nuovo ZIP nella cartella `primer-author-comparison-v1.2`, apri lì un terminale
 e avvia:
 
 ```sh

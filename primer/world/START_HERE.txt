@@ -1,8 +1,8 @@
-PRIMER AUTHOR COMPARISON V1.1 — 2026-09-25
+PRIMER AUTHOR COMPARISON V1.2 — 2026-09-25
 
 ENGLISH
 1. Stop the older program with Ctrl+C in its terminal.
-2. Extract this ZIP into its own new folder: primer-author-comparison-v1.1.
+2. Extract this ZIP into its own new folder: primer-author-comparison-v1.2.
    Updating? Copy the author-comparison data folder from inside your old program
    folder into this new folder first. Your saved A/B identities and memories persist.
 3. Open a terminal inside that folder and run:
@@ -22,7 +22,11 @@ ENGLISH
 8. Rate the replies before revealing the architectures. You can leave an aspect
    unscored; score at least one aspect for both A and B. Optional Listen buttons
    become available after rating. This experiment has no microphone.
-9. Reveal only when finished: it ends dialogue and rating edits for that trial.
+9. If Reveal is grey, read the saved-rating count and explanation beside it.
+   Keep or discard any pending exchange; an earlier saved rating stays saved.
+   With zero saved ratings, choose scores AND an overall preference, then Save rating.
+   Refresh status reads the saved trial without a paid call.
+   Reveal only when finished: it ends dialogue and rating edits for that trial.
    Download the JSON report to review the comparison and its memories together.
    You can also download a report before reveal, while labels are still anonymous.
 
@@ -37,12 +41,12 @@ automatically on startup. AUTHOR_COMPARISON.md explains the method and data hand
 
 To preview or inspect saved trials without a key, add --no-api.
 To identify this version: python3 compare.py --version
-Expected: Primer Author Comparison v1.1 (2026-09-25).
+Expected: Primer Author Comparison v1.2 (2026-09-25).
 Keep the complete local browser link private. Stop the program with Ctrl+C.
 
 ITALIANO
 1. Ferma il programma precedente con Ctrl+C nel suo terminale.
-2. Estrai lo ZIP nella sua nuova cartella: primer-author-comparison-v1.1.
+2. Estrai lo ZIP nella sua nuova cartella: primer-author-comparison-v1.2.
    Per aggiornare, copia prima la cartella di dati author-comparison dalla vecchia
    cartella del programma a questa nuova. Identità A/B e memorie si conservano.
 3. Apri un terminale in quella cartella ed esegui:
@@ -62,7 +66,11 @@ ITALIANO
 8. Valuta le battute prima di scoprire chi le ha scritte. Puoi lasciare aspetti
    non valutati; serve almeno un aspetto valutato per entrambe le versioni. Dopo
    la valutazione puoi ascoltare la voce AI. Questa prova non usa il microfono.
-9. Rivela le architetture quando hai finito: dopo, dialoghi e voti non sono più
+9. Se Rivela è grigio, leggi il conteggio dei voti salvati e la spiegazione accanto.
+   Conserva o scarta l’eventuale scambio in sospeso: i voti precedenti restano salvati.
+   Con zero voti salvati, scegli i punteggi E una preferenza, poi Salva la valutazione.
+   Aggiorna lo stato rilegge la prova senza chiamate a pagamento.
+   Rivela le architetture quando hai finito: dopo, dialoghi e voti non sono più
    modificabili. Scarica il resoconto JSON, con le memorie, per esaminarlo insieme.
    Puoi esportare anche prima della rivelazione, conservando l'anonimato di A e B.
 
