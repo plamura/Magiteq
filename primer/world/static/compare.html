@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Primer · Due modi di incontrare Lumi</title>
+  <link rel="stylesheet" href="/compare.css">
+  <script defer src="/compare.js"></script>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Primer">primer<span>MAGITEQ · STUDIO</span></a>
+    <label class="language"><span data-i18n="language">Lingua</span><select id="language"><option value="it">Italiano</option><option value="en">English</option></select></label>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow" data-i18n="eyebrow">UN CONFRONTO, DUE PROSPETTIVE</p>
+      <h1 id="page-title" data-i18n="title">Due modi di incontrare Lumi.</h1>
+      <p class="lede" data-i18n="lede">Le stesse parole, due risposte. Scopriamo quale lascia più spazio a una voce di bambina, a un pensiero proprio e a un'amicizia che cresce.</p>
+      <p class="method" data-i18n="method">Confrontiamo due architetture con lo stesso modello di testo. Questa prova non confronta direttamente la voce Realtime attuale. A e B restano anonimi fino alla tua valutazione.</p>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section id="setup" class="panel" aria-labelledby="setup-title">
+      <div class="section-heading"><div><p class="eyebrow" data-i18n="setupTag">01 · PREPARA LA PROVA</p><h2 id="setup-title" data-i18n="setupTitle">Un personaggio immaginario, interpretato da te.</h2></div></div>
+      <p data-i18n="setupHint">Prova risposte spontanee, un piccolo disaccordo e un ritorno a qualcosa lasciato in sospeso. Entrambe le versioni ricevono esattamente le tue parole.</p>
+      <form id="setup-form">
+        <div class="fields">
+          <label><span data-i18n="nickname">Nome di fantasia</span><input id="nickname" required maxlength="40" autocomplete="off" placeholder=""></label>
+          <label><span data-i18n="age">Età del personaggio</span><select id="age"><option>7</option><option>8</option><option selected>9</option><option>10</option><option>11</option></select></label>
+          <label><span data-i18n="gender">Personaggio e Lumi</span><select id="gender"><option value="girl" data-i18n="girl">Bambina</option><option value="boy" data-i18n="boy">Bambino</option><option value="neutral" data-i18n="neutral">Neutro</option></select></label>
+        </div>
+        <div class="agreements">
+          <label class="check"><input id="adult" type="checkbox" required><span data-i18n="adult">Sono adulto/a e svolgo io questa prova.</span></label>
+          <label class="check"><input id="fictional" type="checkbox" required><span data-i18n="fictional">Uso solo un personaggio e situazioni immaginari, senza dati di bambini reali.</span></label>
+          <label class="check"><input id="retain" type="checkbox" required><span data-i18n="retain">Accetto di salvare sul mio computer i dialoghi completi e le valutazioni di questa prova, fino alla loro eliminazione.</span></label>
+        </div>
+        <p class="fine" data-i18n="dataNote">Le richieste e il contesto sono inviati a OpenAI e comportano costi API. La voce facoltativa ha un costo aggiuntivo. Questa prova non attiva la conservazione zero dei dati presso il fornitore.</p>
+        <button id="create" type="submit" class="primary" data-i18n="create">Prepara il confronto</button>
+      </form>
+      <div id="saved" class="saved" hidden><label for="saved-trial" data-i18n="resumeLabel">Oppure riprendi una prova salvata</label><div class="inline"><select id="saved-trial"></select><button id="resume" type="button" data-i18n="resume">Riprendi</button></div></div>
+    </section>
+    <section id="trial" hidden aria-labelledby="trial-title">
+      <div class="trial-header panel">
+        <div><p class="eyebrow" data-i18n="trialTag">02 · ASCOLTA LE DIFFERENZE</p><h2 id="trial-title"></h2><p id="trial-meta" class="fine"></p></div>
+        <span id="blind-label" class="pill"></span>
+      </div>
+      <div class="encounter-bar"><p id="encounter-note"></p><div class="actions"><button id="introduce" type="button" data-i18n="introduce">Accetto la presentazione a Lumi</button><button id="return" type="button" data-i18n="return">Inizia l'incontro successivo</button></div></div>
+      <div id="rounds" class="rounds" aria-label="Scambi conservati"></div>
+      <section id="job-panel" class="panel draft" hidden aria-labelledby="job-title" aria-busy="false">
+        <p class="eyebrow" data-i18n="draftTag">SCAMBIO PROPOSTO · ANCORA DA CONSERVARE</p><h2 id="job-title"></h2><p id="job-note"></p>
+        <div id="draft-replies" class="pair"></div>
+        <div class="actions"><button id="accept" type="button" class="primary" data-i18n="accept">Conserva questo scambio</button><button id="cancel" type="button" data-i18n="discard">Scarta questo scambio</button></div>
+        <p class="fine" data-i18n="draftNote">Solo uno scambio conservato entra nella storia e nelle memorie. Scartarlo non annulla necessariamente il costo delle richieste già avviate.</p>
+      </section>
+      <form id="turn-form" class="panel composer">
+        <label for="message" id="message-label" data-i18n="messageLabel">Che cosa dice il tuo personaggio?</label>
+        <textarea id="message" rows="3" maxlength="2000" required></textarea>
+        <div id="suggestions" class="suggestions"></div>
+        <div class="compose-bottom"><p id="turn-hint" class="fine"></p><button id="send" type="submit" class="primary" data-i18n="send">Invia a entrambe le versioni</button></div>
+      </form>
+      <section id="rating-panel" class="panel" hidden aria-labelledby="rating-title">
+        <p class="eyebrow" data-i18n="ratingTag">03 · PRIMA DI CONOSCERE GLI AUTORI</p><h2 id="rating-title" data-i18n="ratingTitle">Quale incontro ti ha convinto?</h2>
+        <p class="fine" data-i18n="ratingHint">Valuta ogni risposta da 1 (poco) a 5 (molto). Nessun voto è preselezionato. Scrivi ciò che hai percepito, anche se entrambe le versioni ti hanno deluso.</p>
+        <label for="rating-round" data-i18n="ratingRound">Scambio da valutare</label><select id="rating-round"></select>
+        <form id="rating-form">
+          <div id="rating-fields" class="rating-grid"></div>
+          <div class="fields rating-bottom"><label><span data-i18n="preference">Nel complesso preferisco</span><select id="preference"><option value="" data-i18n="choose">Scegli…</option><option value="A">A</option><option value="B">B</option><option value="tie" data-i18n="tie">Alla pari</option><option value="neither" data-i18n="neither">Nessuna delle due</option></select></label><label class="wide"><span data-i18n="comment">Una nota (facoltativa)</span><textarea id="comment" rows="2" maxlength="2000"></textarea></label></div>
+          <button id="save-rating" type="submit" data-i18n="saveRating">Salva la valutazione</button>
+        </form>
+        <p id="rating-progress" class="fine"></p>
+      </section>
+      <section id="audio-panel" class="panel audio-panel" hidden><p id="audio-label" role="status"></p><audio id="voice-audio" controls preload="none"></audio><button id="stop-audio" type="button" data-i18n="stopAudio">Ferma l'ascolto</button></section>
+      <section class="panel conclusion" aria-labelledby="conclusion-title"><h2 id="conclusion-title" data-i18n="conclusionTitle">Quando hai finito</h2><p id="reveal-note" class="fine"></p><div class="actions"><button id="reveal" type="button" class="primary" data-i18n="reveal">Rivela le architetture</button><button id="export" type="button" data-i18n="export">Scarica il resoconto JSON</button><button id="new-trial" type="button" data-i18n="newTrial">Un nuovo confronto</button></div>
+        <div id="revelation" hidden><div id="mapping" class="pair"></div><details><summary data-i18n="inspect">Esamina prospettive e memorie</summary><p class="fine" data-i18n="inspectHint">Materiale di lavoro per l'adulto: interpretazioni di personaggi immaginari, non valutazioni psicologiche di persone reali.</p><pre id="inspection"></pre></details></div>
+      </section>
+      <div class="delete-row"><button id="delete" type="button" class="quiet danger" data-i18n="delete">Elimina questa prova dal computer</button><div id="delete-confirm" hidden><p data-i18n="deleteWarning">Verranno eliminati dialoghi e valutazioni locali di questa prova. L'azione non può essere annullata e non elimina eventuali copie già esportate o dati presso il fornitore.</p><button id="delete-yes" type="button" class="danger" data-i18n="deleteYes">Sì, elimina</button><button id="delete-no" type="button" data-i18n="keep">Conserva</button></div></div>
+    </section>
+  </main>
+  <footer><p data-i18n="footer">Laboratorio narrativo Magiteq · Solo prove adulte di finzione · Nessun microfono</p></footer>
+</div>
+</body>
+</html>

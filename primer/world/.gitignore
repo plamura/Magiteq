@@ -10,3 +10,5 @@ local-data/
 *.sqlite3
 **/characters/
 story-rehearsal/
+author-comparison*/
+primer-comparison-*.json
