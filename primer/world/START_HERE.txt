@@ -1,96 +1,82 @@
-PRIMER AUTHOR COMPARISON V1.2 — 2026-09-25
-
-ENGLISH
-1. Stop the older program with Ctrl+C in its terminal.
-2. Extract this ZIP into its own new folder: primer-author-comparison-v1.2.
-   Updating? Copy the author-comparison data folder from inside your old program
-   folder into this new folder first. Your saved A/B identities and memories persist.
-3. Open a terminal inside that folder and run:
-       python3 compare.py --port 0 --state-dir ./author-comparison
-4. Enter your API key at the hidden terminal prompt. If OPENAI_API_KEY is already
-   set, there is no prompt. Never put the key in the browser or send it in a chat.
-5. In the browser, choose Italian or English, an invented name, age 7–11 and gender.
-   Confirm that you are an adult playing this fictional child and accept local
-   saving of the complete fictional trial dialogue. Do not use real child details.
-6. Write to the Mago/Wizard. Your words go to both A and B. Read both replies, then
-   Keep or Discard the pair. Only kept exchanges change the characters' memories.
-7. Keep the pending reply, then press Meet Lumi · A and B beside the message box.
-   The heading changes to At Lumi’s house. Type Hi Lumi! to begin; the switch itself
-   does not generate a reply. Keep talking, then try two return
-   visits using the next-encounter button. At a return, begin with a simple hello
-   and see whether she remembers something relevant without a prompt.
-8. Rate the replies before revealing the architectures. You can leave an aspect
-   unscored; score at least one aspect for both A and B. Optional Listen buttons
-   become available after rating. This experiment has no microphone.
-9. If Reveal is grey, read the saved-rating count and explanation beside it.
-   Keep or discard any pending exchange; an earlier saved rating stays saved.
-   With zero saved ratings, choose scores AND an overall preference, then Save rating.
-   Refresh status reads the saved trial without a paid call.
-   Reveal only when finished: it ends dialogue and rating edits for that trial.
-   Download the JSON report to review the comparison and its memories together.
-   You can also download a report before reveal, while labels are still anonymous.
-
-Both versions use GPT-5.4 with medium reasoning. This adapts the current actor/editor
-design to text so it can be compared with a central author under the same model.
-It is not a direct test of the existing Realtime voice experience.
-
-Limits: 18 paired attempts (up to 3 API calls each) and 36 optional speech requests
-per trial. Failed/discarded attempts count. API usage costs extra, separately from
-ChatGPT Plus; these limits are not a euro billing cap. Nothing calls the provider
-automatically on startup. AUTHOR_COMPARISON.md explains the method and data handling.
-
-To preview or inspect saved trials without a key, add --no-api.
-To identify this version: python3 compare.py --version
-Expected: Primer Author Comparison v1.2 (2026-09-25).
-Keep the complete local browser link private. Stop the program with Ctrl+C.
+PRIMER AUTHOR VOICE V1 — 2026-09-26
 
 ITALIANO
 1. Ferma il programma precedente con Ctrl+C nel suo terminale.
-2. Estrai lo ZIP nella sua nuova cartella: primer-author-comparison-v1.2.
-   Per aggiornare, copia prima la cartella di dati author-comparison dalla vecchia
-   cartella del programma a questa nuova. Identità A/B e memorie si conservano.
+2. Estrai questo ZIP nella nuova cartella primer-author-voice-v1.
 3. Apri un terminale in quella cartella ed esegui:
-       python3 compare.py --port 0 --state-dir ./author-comparison
-4. Inserisci la chiave API nel terminale: mentre la digiti non si vede. Se è già
-   impostata in OPENAI_API_KEY, non viene richiesta. Non inserirla nel browser.
-5. Scegli lingua, nome inventato, età di 7–11 anni e genere. Conferma che interpreti
-   tu, un adulto, il personaggio e accetta il salvataggio locale dei dialoghi completi.
-   Usa soltanto dettagli inventati, senza informazioni su bambini reali.
-6. Scrivi al Mago. Le tue parole raggiungono sia A sia B. Leggi entrambe le risposte,
-   poi conserva o scarta lo scambio. Solo gli scambi conservati cambiano le memorie.
-7. Conserva la risposta in sospeso, poi premi Incontra Lumi · A e B vicino al campo
-   di testo. Vedrai A casa di Lumi: scrivi Ciao Lumi! per iniziare. Il passaggio
-   non genera da solo una battuta. Puoi poi tornare
-   per altri due incontri. Al ritorno saluta semplicemente, senza chiederle subito
-   di ricordare: osserva ciò che fa spontaneamente.
-8. Valuta le battute prima di scoprire chi le ha scritte. Puoi lasciare aspetti
-   non valutati; serve almeno un aspetto valutato per entrambe le versioni. Dopo
-   la valutazione puoi ascoltare la voce AI. Questa prova non usa il microfono.
-9. Se Rivela è grigio, leggi il conteggio dei voti salvati e la spiegazione accanto.
-   Conserva o scarta l’eventuale scambio in sospeso: i voti precedenti restano salvati.
-   Con zero voti salvati, scegli i punteggi E una preferenza, poi Salva la valutazione.
-   Aggiorna lo stato rilegge la prova senza chiamate a pagamento.
-   Rivela le architetture quando hai finito: dopo, dialoghi e voti non sono più
-   modificabili. Scarica il resoconto JSON, con le memorie, per esaminarlo insieme.
-   Puoi esportare anche prima della rivelazione, conservando l'anonimato di A e B.
+       python3 author_voice.py --port 0 --state-dir ./author-voice-data
+4. Inserisci la chiave API nel terminale. I caratteri restano nascosti.
+   Se OPENAI_API_KEY è già impostata, il programma non la richiede.
+5. Nel browser seleziona le tre conferme per la simulazione ADULTA.
+   Scegli un nome inventato, età 7–11, genere e voce di Lumi, poi
+   premi «Prepara l’incontro». Non usare dati di bambini reali.
+6. Premi «Inizia a parlare», consenti il microfono e di’ ciao al Mago.
+   L’autore scrive le battute; la voce le pronuncia senza riscriverle.
+7. Dopo aver accettato l’invito del Mago, premi «Termina», poi
+   «Visita Lumi». Premi di nuovo «Inizia a parlare» e saluta Lumi.
+   Il passaggio usa questo pulsante: dire sì da solo non cambia la scena.
+8. Prova a interrompere una risposta parlando. Se c’è rumore,
+   seleziona «tengo premuto per parlare» e usa il pulsante dedicato.
+9. Termina e scegli «Un nuovo incontro». Saluta Lumi e verifica
+   quali dettagli ricorda spontaneamente, senza suggerirli.
+10. Premi «Scarica il resoconto JSON» e mandamelo per valutare i tempi.
+    Il file contiene anche il dialogo e le memorie: controllalo prima di condividerlo.
 
-Entrambe le versioni usano GPT-5.4 con ragionamento medio. Il sistema attuale è
-adattato al testo: non è un confronto diretto con la voce Realtime precedente.
-Limiti per prova: 18 tentativi a coppie (fino a 3 chiamate ciascuno), inclusi quelli
-falliti o scartati, e 36 richieste vocali facoltative. Sono costi API aggiuntivi,
-separati da ChatGPT Plus; questi limiti non sono un tetto di spesa in euro.
+I tempi «Pausa rilevata → voce» partono dall’arrivo dell’evento di fine parlato,
+DOPO i 700 ms di silenzio attesi dal rilevatore e il tragitto di rete.
+Non misurano tutto il tempo percepito. L’autore resta GPT-5.4 con ragionamento
+medio, come nella prova preferita: non sappiamo ancora se il ritmo sarà naturale.
+La voce può iniziare prima che siano completati gli aggiornamenti delle memorie.
 
-Per aprire l'interfaccia o le prove salvate senza una chiave, aggiungi --no-api.
-Per verificare la versione: python3 compare.py --version
-Mantieni privato il collegamento locale completo. Per terminare: Ctrl+C.
+Una prova conserva fino a 40 richieste dell’autore, comprese quelle interrotte
+oppure fallite; ogni sessione vocale dura al massimo 5 minuti nell’interfaccia.
+Massimo 4 avvii di connessione per ora in questa cartella dati, anche se falliscono.
+Questi limiti NON sono un tetto di spesa in euro. L’API si paga separatamente da Plus.
 
-EXISTING LIVE VOICE / PROTOTIPO VOCALE PRECEDENTE
-The working voice program is included unchanged. To use it instead:
-Il programma vocale precedente è incluso senza modifiche. Per avviarlo:
-       python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
+Per riprendere: usa la stessa cartella author-voice-data e scegli «Riprendi».
+Per aggiornamenti futuri, copia questa cartella dati nel nuovo programma.
+I dati della vecchia voce e del confronto A/B rimangono separati: questa prova
+inizia da personaggi nuovi. Non copiare qui il JSON del confronto.
+Per leggere le prove salvate senza una chiave o chiamate API, aggiungi --no-api.
+Per identificare la versione: python3 author_voice.py --version
+Per chiudere il programma: Ctrl+C. Mantieni privato il collegamento locale completo.
+Non inserire la chiave nel browser, in chat o in un file da condividere.
 
-For voice setup, existing data and memory-editor costs, read STORY_REHEARSAL.md.
-Per configurazione vocale, dati precedenti e costi della memoria: STORY_REHEARSAL.md.
-The literary memory editor uses GPT-5.4 medium; --observer-quality economy selects
-the prior lower-cost configuration. Existing rehearsal data remain separate.
-Python 3 and its standard library are sufficient; no package installation is needed.
+ENGLISH
+1. Stop the older program with Ctrl+C. Extract this ZIP to primer-author-voice-v1.
+2. Open a terminal inside that folder and run:
+       python3 author_voice.py --port 0 --state-dir ./author-voice-data
+3. Enter your API key at the hidden terminal prompt (unless OPENAI_API_KEY is set).
+4. In the browser, confirm this is an ADULT fictional rehearsal. Choose an invented
+   name, age 7–11, gender and Lumi voice, then press Prepare the encounter.
+5. Press Start talking, allow the microphone, and say hello to the Wizard.
+6. After agreeing to meet Lumi, End conversation, press Visit Lumi, then Start talking
+   again. A spoken yes alone does not change the scene.
+7. Try interrupting a reply. In a noisy room, use the hold-to-speak option.
+8. End, choose A new encounter, then greet Lumi without prompting her memories.
+9. Download the JSON report so we can inspect the timings and continuity together.
+   It contains dialogue and memories as well as metrics; review before sharing.
+
+Detected pause → voice starts when the browser receives the VAD speech-stop event.
+It EXCLUDES the preceding 700 ms silence wait and network transit, so it is not the
+entire perceived delay. The author remains GPT-5.4/medium, as in the winning text trial.
+Speech can start before memory bookkeeping ends. Real voice latency is still to be tested.
+
+Limits: 40 author attempts per trial, including failed/interrupted requests; 5-minute
+browser sessions; 4 connection starts/hour per data folder, including failed starts.
+These are not a euro spending cap. API usage is separate from ChatGPT Plus.
+Use the same author-voice-data folder and Resume to continue. For a future upgrade,
+copy that data folder into the new program folder. Older voice/A/B data are separate;
+this trial starts fresh. Add --no-api to inspect saved trials without paid calls.
+Check the build with python3 author_voice.py --version. Stop the program with Ctrl+C.
+Use one running copy per data folder. Keep the complete local browser link private.
+
+Read AUTHOR_VOICE.md for the experiment, memory rules, costs and verification limits.
+Python 3.10+ with its standard library is sufficient; no packages need installing.
+This local rehearsal opens on the computer running Python. It is not an Android release.
+
+PREVIOUS EXPERIMENTS / PROVE PRECEDENTI
+Text comparison, with its own data: see AUTHOR_COMPARISON.md
+    python3 compare.py --port 0 --state-dir ./author-comparison
+Original live voice: see STORY_REHEARSAL.md
+    python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal
