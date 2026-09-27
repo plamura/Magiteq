@@ -1,16 +1,20 @@
-PRIMER AUTHOR VOICE V1 — 2026-09-26
+PRIMER AUTHOR VOICE V1.1 — 2026-09-27
 
 ITALIANO
 1. Ferma il programma precedente con Ctrl+C nel suo terminale.
-2. Estrai questo ZIP nella nuova cartella primer-author-voice-v1.
+2. Estrai questo ZIP nella nuova cartella primer-author-voice-v1.1.
+   Per conservare le prove, copia la cartella author-voice-data del programma
+   precedente dentro questa nuova cartella, prima di avviare il programma.
 3. Apri un terminale in quella cartella ed esegui:
        python3 author_voice.py --port 0 --state-dir ./author-voice-data
 4. Inserisci la chiave API nel terminale. I caratteri restano nascosti.
    Se OPENAI_API_KEY è già impostata, il programma non la richiede.
 5. Nel browser seleziona le tre conferme per la simulazione ADULTA.
-   Scegli un nome inventato, età 7–11, genere e voce di Lumi, poi
+   Se hai copiato i dati, scegli la prova salvata e premi «Riprendi».
+   Per una nuova prova, scegli un nome inventato, età 7–11, genere e voce di Lumi, poi
    premi «Prepara l’incontro». Non usare dati di bambini reali.
-6. Premi «Inizia a parlare», consenti il microfono e di’ ciao al Mago.
+6. Premi «Inizia a parlare» e consenti il microfono nel browser.
+   Se compare «Attiva l’audio», premilo. Aspetta «Ti ascolta», poi di’ ciao al Mago.
    L’autore scrive le battute; la voce le pronuncia senza riscriverle.
 7. Dopo aver accettato l’invito del Mago, premi «Termina», poi
    «Visita Lumi». Premi di nuovo «Inizia a parlare» e saluta Lumi.
@@ -34,6 +38,9 @@ Massimo 4 avvii di connessione per ora in questa cartella dati, anche se fallisc
 Questi limiti NON sono un tetto di spesa in euro. L’API si paga separatamente da Plus.
 
 Per riprendere: usa la stessa cartella author-voice-data e scegli «Riprendi».
+Se l’avvio fallisce, apri «Diagnostica dell’avvio» e copia qui il suo testo.
+Contiene solo stati, tempi e un codice di errore, senza audio o trascrizioni.
+Non aggiornare la pagina prima di copiarlo: questi dettagli non sono salvati su disco.
 Per aggiornamenti futuri, copia questa cartella dati nel nuovo programma.
 I dati della vecchia voce e del confronto A/B rimangono separati: questa prova
 inizia da personaggi nuovi. Non copiare qui il JSON del confronto.
@@ -43,13 +50,17 @@ Per chiudere il programma: Ctrl+C. Mantieni privato il collegamento locale compl
 Non inserire la chiave nel browser, in chat o in un file da condividere.
 
 ENGLISH
-1. Stop the older program with Ctrl+C. Extract this ZIP to primer-author-voice-v1.
+1. Stop the older program with Ctrl+C. Extract this ZIP to primer-author-voice-v1.1.
+   To keep saved trials, copy author-voice-data from the old program folder into
+   this new folder before launching.
 2. Open a terminal inside that folder and run:
        python3 author_voice.py --port 0 --state-dir ./author-voice-data
 3. Enter your API key at the hidden terminal prompt (unless OPENAI_API_KEY is set).
-4. In the browser, confirm this is an ADULT fictional rehearsal. Choose an invented
+4. In the browser, confirm this is an ADULT fictional rehearsal. If you copied data,
+   select a saved trial and press Resume. For a new trial, choose an invented
    name, age 7–11, gender and Lumi voice, then press Prepare the encounter.
-5. Press Start talking, allow the microphone, and say hello to the Wizard.
+5. Press Start talking and allow the microphone. Press Enable audio if it appears.
+   Wait for Listening to you, then say hello to the Wizard.
 6. After agreeing to meet Lumi, End conversation, press Visit Lumi, then Start talking
    again. A spoken yes alone does not change the scene.
 7. Try interrupting a reply. In a noisy room, use the hold-to-speak option.
@@ -68,6 +79,9 @@ These are not a euro spending cap. API usage is separate from ChatGPT Plus.
 Use the same author-voice-data folder and Resume to continue. For a future upgrade,
 copy that data folder into the new program folder. Older voice/A/B data are separate;
 this trial starts fresh. Add --no-api to inspect saved trials without paid calls.
+If startup fails, open Startup diagnostics and copy its text for troubleshooting.
+It contains states, timings and an error code, with no audio or transcripts.
+Copy it before reloading: these details are not saved to disk.
 Check the build with python3 author_voice.py --version. Stop the program with Ctrl+C.
 Use one running copy per data folder. Keep the complete local browser link private.
 

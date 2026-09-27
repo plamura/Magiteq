@@ -26,7 +26,7 @@ remove the author's reasoning time or the time needed to finish its first line.
 ## Run
 
 Use Python 3.10 or later and its standard library. Stop the previous program,
-extract `primer-author-voice-v1.zip` into its separate folder, and run:
+extract `primer-author-voice-v1.1.zip` into its separate folder, and run:
 
 ```sh
 python3 author_voice.py --port 0 --state-dir ./author-voice-data
@@ -56,9 +56,41 @@ fictional name, not the visitor's private conversation with the Mago. Lumi's fir
 visit belongs to the same encounter. **A new encounter** starts a later visit and
 keeps prior history and learned state. A spoken yes alone does not click the button.
 
-Saved trials can be resumed from the same data folder. For future upgrades, copy
+Saved trials can be resumed from the same data folder. When upgrading from v1, copy
 `author-voice-data` from the previous program folder into the new one. Old Realtime
 profiles and A/B reports are not imported. Use one running program per data folder.
+
+## Startup recovery in v1.1
+
+The v1 startup awaited `AudioContext.resume()` before requesting microphone access.
+A resume promise that did not settle could leave the interface preparing voice
+without a microphone permission request. This path was reproduced with a synthetic
+browser. It matches the reported symptom, but the exact cause on the tester's
+computer has not been observed.
+
+Start now requests the microphone in the initial click without awaiting playback.
+The page distinguishes permission, playback, connection preparation, the service
+request, and opening the voice channel. If playback remains suspended, press
+**Attiva l’audio / Enable audio**. No paid connection is requested before local
+microphone and playback readiness. A successful SDP answer alone does not mean
+listening is ready: the microphone track remains disabled until the data channel
+opens. No optional provider greeting or session event is required.
+
+Startup waits are bounded: microphone permission 30 seconds, playback 20 seconds,
+offer/local description 8 seconds each, service request 48 seconds, remote
+description 8 seconds, and channel opening 15 seconds. These are separate stages,
+not one overall deadline. Stop cancels the pending operation; late microphone
+grants and late server sessions are closed. Failures do not retry automatically.
+Once the page says **Ti ascolta / Listening to you**, say hello. The noisy-room
+mode instead asks you to hold the speaking button.
+
+After a failure, open **Diagnostica dell’avvio / Startup diagnostics**. It contains
+stage durations, audio/microphone/connection states and a bounded error code, with
+no audio, transcripts, credentials, SDP, IP addresses or device names. Copy this
+small diagnostic if troubleshooting is needed. It is also added as `client_startup`
+to a report downloaded in the same page session. It is cleared when switching
+trials and is not persisted across reloads. The full JSON report still contains
+the trial dialogue and memories, as described below.
 
 ## A useful first listening trial
 
@@ -188,9 +220,13 @@ node check_story.cjs
 node check_ui.cjs
 ```
 
-Verification for this package: the complete suite passed 164 Python tests and all
-six JavaScript check scripts. After the final audio-gap accounting change, the
-43 focused voice Python tests and the JavaScript checks passed again.
+The complete v1.1 suite passed 164 Python tests and all six JavaScript check scripts.
+The v1.1 startup regressions additionally cover pending/rejected audio resume,
+explicit audio activation, ignored/denied/missing/busy microphone access, delayed
+channel opening (including before the remote-description promise resolves), early
+provider errors, bounded service/transport waits, late grants/answers, Stop, and
+profile-scoped diagnostic display. The Node harness fails explicitly on an
+unresolved check rather than letting an unfinished mock await exit successfully.
 
 These checks cover first-line release before the JSON tail, malformed/refused/
 truncated streams, Unicode/chunk boundaries, provider cancellation, delivery versus

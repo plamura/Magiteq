@@ -13,9 +13,9 @@ function contextFor(time){
   const context={destination:{},nodes:[],closed:false,state:'running',get currentTime(){return time.now()/1000;},resume:async()=>{},close:async()=>{context.closed=true;context.state='closed';},createBuffer(channels,length,rate){assert.equal(channels,1);assert.equal(rate,24000);return {length,duration:length/rate,copyToChannel(samples,channel){assert.equal(channel,0);this.samples=[...samples];}};},createBufferSource(){const node={onended:null,stopped:0,disconnected:0,connect(){},disconnect(){this.disconnected++;},start(at){this.at=at;this.endTimer=time.setTimeout(()=>this.onended?.(),Math.max(0,(at-context.currentTime+this.buffer.duration)*1000));},stop(){this.stopped++;time.clearTimeout(this.endTimer);this.onended?.();}};context.nodes.push(node);return node;}};return context;
 }
 function harness(options={}){
-  const time=clock(),calls=[],events=[],contexts=[],peers=[],tracks=[],polls=[],starts=[];let turns=0,uuid=0;
+  const time=clock(),calls=[],events=[],contexts=[],peers=[],tracks=[],polls=[],starts=[];let turns=0,uuid=0,mediaCalls=0;
   const media=()=>{const track={enabled:true,stopped:0,stop(){this.stopped++;}};tracks.push(track);return {getTracks:()=>[track],getAudioTracks:()=>[track]};};
-  const makePeer=()=>{const dc={onmessage:null,closed:false,close(){this.closed=true;this.onclose?.();},send(){throw new Error('Client must not generate character responses');}};const peer={connectionState:'new',remote:[],closed:false,dc,addTrack(){},createDataChannel(name){assert.equal(name,'oai-events');return dc;},createOffer:async()=>({type:'offer',sdp:'synthetic-offer'}),async setLocalDescription(value){this.localDescription=value;},async setRemoteDescription(value){this.remote.push(value);},close(){this.closed=true;this.connectionState='closed';this.onconnectionstatechange?.();}};peers.push(peer);return peer;};
+  const makePeer=()=>{const dc={onmessage:null,readyState:'connecting',closed:false,open(){this.readyState='open';this.onopen?.();},close(){this.closed=true;this.readyState='closed';this.onclose?.();},send(){throw new Error('Client must not generate character responses');}};const peer={connectionState:'new',remote:[],closed:false,dc,addTrack(){},createDataChannel(name){assert.equal(name,'oai-events');return dc;},createOffer:async()=>({type:'offer',sdp:'synthetic-offer'}),async setLocalDescription(value){this.localDescription=value;},async setRemoteDescription(value){this.remote.push(value);if(!options.holdChannel){this.connectionState='connected';dc.open();}if(options.remoteDeferred)await options.remoteDeferred.promise;},close(){this.closed=true;this.connectionState='closed';this.onconnectionstatechange?.();}};peers.push(peer);return peer;};
   const api=async(path,body,settings={})=>{
     calls.push({path,body,settings});
     if(path==='/api/start'){starts.push(body);if(options.startDeferred)return options.startDeferred.promise;return {session:'session-1',sdp:'synthetic-answer',state:{id:'trial-1',actor:'wizard'},expires_at:Date.now()/1000+300};}
@@ -24,7 +24,7 @@ function harness(options={}){
     if(['/api/ack','/api/interrupt','/api/stop','/api/stop_pending'].includes(path))return {};
     throw new Error('Unexpected route '+path);
   };
-  const runtime=new VoiceRuntime({api,now:time.now,timers:time,audioContext:()=>{const context=contextFor(time);contexts.push(context);return context;},getMedia:async constraints=>{assert.equal(constraints.video,false);assert.equal(constraints.audio.echoCancellation,true);assert.equal(constraints.audio.noiseSuppression,true);return options.mediaDeferred?options.mediaDeferred.promise:media();},peer:makePeer,uuid:()=>String(++uuid),event:(type,value)=>events.push({type,value})});
+  const runtime=new VoiceRuntime({api,now:time.now,timers:time,audioContext:()=>{const context=contextFor(time);if(options.audioSuspended)context.state='suspended';if(options.resume)context.resume=()=>options.resume(context);contexts.push(context);return context;},getMedia:async constraints=>{mediaCalls++;assert.equal(constraints.video,false);assert.equal(constraints.audio.echoCancellation,true);assert.equal(constraints.audio.noiseSuppression,true);if(options.mediaError)throw options.mediaError;return options.mediaDeferred?options.mediaDeferred.promise:media();},peer:makePeer,uuid:()=>String(++uuid),event:(type,value)=>events.push({type,value})});
   const start=async()=>{await runtime.start('trial-1',{adult:true,fictional:true,retain:true});await flush();};
   function speechStart(id){runtime.input({type:'input_audio_buffer.speech_started',item_id:id});}
   function speechStop(id){runtime.input({type:'input_audio_buffer.speech_stopped',item_id:id});runtime.input({type:'input_audio_buffer.committed',item_id:id});}
@@ -32,12 +32,12 @@ function harness(options={}){
   async function utterance(id,text){speechStart(id);speechStop(id);final(id,text);time.advance(161);await flush();return calls.filter(call=>call.path==='/api/turn').at(-1);}
   let eventId=0;
   async function output(...items){assert(polls.length);polls.shift().resolve({events:items.map(item=>({id:++eventId,...item})),closed:false});await flush();}
-  return {runtime,time,calls,events,contexts,peers,tracks,polls,starts,media,start,speechStart,speechStop,final,utterance,output};
+  return {runtime,time,calls,events,contexts,peers,tracks,polls,starts,media,start,speechStart,speechStop,final,utterance,output,get mediaCalls(){return mediaCalls;}};
 }
 const pcm=seconds=>Buffer.alloc(Math.round(seconds*24000)*2).toString('base64');
 
-function uiHarness({hasKey=true}={}){
-  const nodes={},all=[],calls=[],handlers={},windowHandlers={},timers=clock();let trial=null,startCalls=0;
+function uiHarness({hasKey=true,audioSuspended=false}={}){
+  const nodes={},all=[],calls=[],handlers={},windowHandlers={},timers=clock(),audioContexts=[];let trial=null,startCalls=0;
   class Element{
     constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attrs={};this.handlers={};this.text='';this.value='';this.hidden=false;this.disabled=false;this.checked=false;all.push(this);}
     set id(value){this._id=value;nodes[value]=this;}get id(){return this._id;}
@@ -66,14 +66,43 @@ function uiHarness({hasKey=true}={}){
     throw new Error('Unexpected UI route '+path);
   };
   const mic={enabled:true,stopped:false,stop(){this.stopped=true;}},peer={addTrack(){},createDataChannel(){return {close(){}};},createOffer:async()=>({sdp:'offer'}),async setLocalDescription(value){this.localDescription=value;},close(){}};
-  const context={console,document,location:{hash:hasKey?'#key=local-capability':''},URLSearchParams,URL,Blob,AbortController,crypto:{randomUUID:()=> 'request'},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[mic],getAudioTracks:()=>[mic]})}},AudioContext:function(){return contextFor(timers);},RTCPeerConnection:function(){return peer;},fetch,performance:{now:timers.now},setTimeout:timers.setTimeout,clearTimeout:timers.clearTimeout,atob,addEventListener(type,fn){windowHandlers[type]=fn;}};
+  const context={console,document,location:{hash:hasKey?'#key=local-capability':''},URLSearchParams,URL,Blob,AbortController,crypto:{randomUUID:()=> 'request'},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[mic],getAudioTracks:()=>[mic]})}},AudioContext:function(){const audio=contextFor(timers);if(audioSuspended){audio.state='suspended';audio.resume=()=>new Promise(()=>{});}audioContexts.push(audio);return audio;},RTCPeerConnection:function(){return peer;},fetch,performance:{now:timers.now},setTimeout:timers.setTimeout,clearTimeout:timers.clearTimeout,atob,addEventListener(type,fn){windowHandlers[type]=fn;}};
   vm.createContext(context);vm.runInContext(source,context);
-  return {nodes,calls,document,handlers,windowHandlers,mic,get starts(){return startCalls;},get trial(){return trial;},async event(id,type='click',event={}){await nodes[id].emit(type,event);await flush();}};
+  return {nodes,calls,document,handlers,windowHandlers,mic,audioContexts,get starts(){return startCalls;},get trial(){return trial;},async event(id,type='click',event={}){await nodes[id].emit(type,event);await flush();}};
 }
 
+// An unresolved mock promise must fail the check, not let Node exit successfully.
+const watchdog=setTimeout(()=>{console.error('FAIL: author-voice check stalled at an unresolved operation');process.exitCode=1;},10000);
 (async()=>{
+  // A blocked or rejected playback resume must not hide the permission request.
+  for(const rejection of [false,true]){
+    const audio=harness({audioSuspended:true,resume:()=>rejection?Promise.reject(new Error('gesture_required')):new Promise(()=>{})});
+    const starting=audio.start();assert.equal(audio.mediaCalls,1,'Permission is requested in the initial click');await flush();
+    assert.equal(audio.runtime.startStage,'audio_starting');assert.equal(audio.starts.length,0,'Do not pay for a connection before local playback is ready');assert.equal(audio.tracks[0].enabled,false);
+    const context=audio.contexts[0];context.resume=async()=>{context.state='running';context.onstatechange?.();};
+    audio.runtime.resumeAudio();audio.runtime.resumeAudio();await starting;assert(audio.runtime.active);assert.equal(audio.starts.length,1,'Repeated audio-enable clicks cannot duplicate starts');await audio.runtime.stop();
+  }
+  const silent=harness({audioSuspended:true,resume:()=>new Promise(()=>{})});const startingSilent=silent.start();await flush();silent.time.advance(20001);await startingSilent;assert.equal(silent.runtime.lastStartup.error,'audio_start_timeout');assert.equal(silent.starts.length,0);assert(silent.tracks[0].stopped);assert(silent.contexts[0].closed);
+
+  // Permission can be ignored, denied, unavailable or granted after cancellation.
+  const permission=deferred(),ignored=harness({mediaDeferred:permission});const startingIgnored=ignored.start();await flush();ignored.time.advance(30001);await startingIgnored;assert.equal(ignored.runtime.lastStartup.error,'microphone_permission_timeout');assert.equal(ignored.starts.length,0);const grant=ignored.media();permission.resolve(grant);await flush();assert(ignored.tracks[0].stopped);assert.equal(ignored.runtime.active,false);
+  for(const [name,code] of [['NotAllowedError','microphone_denied'],['NotFoundError','microphone_missing'],['NotReadableError','microphone_busy']]){
+    const denied=harness({mediaError:Object.assign(new Error('browser detail'),{name})});await denied.start();assert.equal(denied.runtime.lastStartup.error,code);assert.equal(denied.starts.length,0);assert(denied.contexts[0].closed);
+  }
+
+  // An SDP response alone must never announce listening or enable the track.
+  const opening=harness({holdChannel:true});const startingOpening=opening.start();await flush();assert.equal(opening.runtime.startStage,'transport_connecting');assert.equal(opening.runtime.active,false);assert.equal(opening.tracks[0].enabled,false);assert.equal(opening.polls.length,0);opening.peers[0].dc.open();await startingOpening;assert(opening.runtime.active);assert.equal(opening.tracks[0].enabled,true);await opening.runtime.stop();
+  // The channel may open before setRemoteDescription resolves: do not miss it.
+  const remote=deferred(),earlyOpen=harness({remoteDeferred:remote});const startingEarly=earlyOpen.start();await flush();assert.equal(earlyOpen.peers[0].dc.readyState,'open');assert.equal(earlyOpen.runtime.active,false);remote.resolve();await startingEarly;assert(earlyOpen.runtime.active);await earlyOpen.runtime.stop();
+  const blocked=harness({holdChannel:true});const startingBlocked=blocked.start();await flush();blocked.time.advance(15001);await startingBlocked;assert.equal(blocked.runtime.lastStartup.error,'transport_timeout');assert.equal(blocked.runtime.lastStartup.channel_state,'connecting');assert(blocked.tracks[0].stopped);assert(blocked.peers[0].closed);assert(blocked.calls.some(call=>call.path==='/api/stop'&&call.body.session==='session-1'));
+  const failed=harness({holdChannel:true});const startingFailed=failed.start();await flush();failed.peers[0].dc.onmessage({data:JSON.stringify({type:'error',error:{message:'Never display a raw provider body'}})});await startingFailed;assert.equal(failed.runtime.lastStartup.error,'transcription_failed');assert(failed.tracks[0].stopped);assert(!JSON.stringify(failed.runtime.lastStartup).includes('provider body'));
+
+  // Service waits are bounded too, even when a local request ignores abort.
+  const service=deferred(),waitingService=harness({startDeferred:service});const startingService=waitingService.start();await flush();waitingService.time.advance(48001);await startingService;assert.equal(waitingService.runtime.lastStartup.error,'service_timeout');assert(waitingService.tracks[0].stopped);service.resolve({session:'late-timeout-session',sdp:'late'});await flush();assert(waitingService.calls.some(call=>call.path==='/api/stop'&&call.body.session==='late-timeout-session'));assert.equal(waitingService.runtime.active,false);
+  const resume=deferred(),stoppedAudio=harness({audioSuspended:true,resume:()=>resume.promise});const startingAudio=stoppedAudio.start();await flush();await stoppedAudio.runtime.stop();resume.resolve();await startingAudio;assert.equal(stoppedAudio.starts.length,0);assert.equal(stoppedAudio.runtime.active,false);assert(stoppedAudio.contexts[0].closed);
+
   // Cancellation while device permission is open must close a late microphone.
-  const mediaDeferred=deferred(),lateMic=harness({mediaDeferred});const startingMic=lateMic.runtime.start('trial-1',{adult:true,fictional:true,retain:true});await flush();await lateMic.runtime.stop();const lateStream=lateMic.media();mediaDeferred.resolve(lateStream);await startingMic;assert.equal(lateMic.tracks[0].stopped,1);assert.equal(lateMic.starts.length,0);assert(lateMic.contexts[0].closed);assert(lateMic.calls.some(call=>call.path==='/api/stop_pending'&&call.body.start_id));
+  const mediaDeferred=deferred(),lateMic=harness({mediaDeferred});const startingMic=lateMic.runtime.start('trial-1',{adult:true,fictional:true,retain:true});await flush();await lateMic.runtime.stop();const lateStream=lateMic.media();mediaDeferred.resolve(lateStream);await startingMic;await flush();assert.equal(lateMic.tracks[0].stopped,1);assert.equal(lateMic.starts.length,0);assert(lateMic.contexts[0].closed);assert(lateMic.calls.some(call=>call.path==='/api/stop_pending'&&call.body.start_id));
 
   // A late SDP answer can only be closed; it may never resurrect the session.
   const startDeferred=deferred(),late=harness({startDeferred});const starting=late.runtime.start('trial-1',{adult:true,fictional:true,retain:true});await flush();assert.equal(late.starts.length,1);await late.runtime.stop();assert(late.calls.some(call=>call.path==='/api/stop_pending'&&call.body.start_id===late.starts[0].start_id),'Cancellation identifies an in-flight start before its SDP answer arrives');startDeferred.resolve({session:'late-session',sdp:'late-answer'});await starting;await flush();assert.equal(late.runtime.active,false);assert.equal(late.peers[0].remote.length,0);assert(late.peers[0].closed);assert(late.tracks[0].stopped);assert(late.calls.some(call=>call.path==='/api/stop'&&call.body.session==='late-session'));
@@ -127,9 +156,12 @@ function uiHarness({hasKey=true}={}){
   for(const id of ['adult','fictional','retain']){ui.nodes[id].checked=true;await ui.event(id,'change');}
   ui.nodes.nickname.value='Fictional Mira';ui.nodes.voice.value='cedar';await ui.event('setup-form','submit');assert.equal(ui.trial.profile.voice,'cedar');assert.equal(ui.trial.actor,'wizard');assert.equal(ui.starts,0);assert.equal(ui.nodes.introduce.disabled,true);
   ui.nodes.language.value='en';await ui.event('language','change');assert.equal(ui.document.documentElement.lang,'en');assert.equal(ui.nodes['scene-title'].textContent,'The Wizard');assert.equal(ui.trial.profile.language,'it','UI language must not rewrite a saved character');
-  await ui.event('start');assert.equal(ui.starts,1);assert.equal(ui.nodes.stop.disabled,false);ui.document.hidden=true;ui.handlers.visibilitychange();await flush();assert.equal(ui.mic.stopped,true,'Leaving the tab stops local media immediately even with a pending SDP request');assert.equal(ui.nodes.stop.disabled,true);
+  await ui.event('start');assert.equal(ui.starts,1);assert.equal(ui.nodes.stop.disabled,false);assert.equal(ui.nodes['voice-state'].textContent,words.en.service_connecting);assert.equal(ui.nodes['mic-note'].textContent,words.en.mic_preparing);ui.document.hidden=true;ui.handlers.visibilitychange();await flush();assert.equal(ui.mic.stopped,true,'Leaving the tab stops local media immediately even with a pending SDP request');assert.equal(ui.nodes.stop.disabled,true);
+  ui.document.hidden=false;await ui.event('new-trial');assert.equal(ui.nodes['startup-diagnostic'].textContent,words.en.startup_empty,'A different trial cannot inherit the last profile’s startup diagnostic');
+  const gatedUI=uiHarness({audioSuspended:true});await flush();for(const id of ['adult','fictional','retain'])gatedUI.nodes[id].checked=true;await gatedUI.event('setup-form','submit');await gatedUI.event('start');assert.equal(gatedUI.starts,0);assert.equal(gatedUI.nodes['enable-audio'].hidden,false);assert.equal(gatedUI.nodes['mic-note'].textContent,words.it.mic_preparing);gatedUI.audioContexts[0].resume=async()=>{gatedUI.audioContexts[0].state='running';gatedUI.audioContexts[0].onstatechange?.();};await gatedUI.event('enable-audio');assert.equal(gatedUI.starts,1);assert.equal(gatedUI.nodes['enable-audio'].hidden,true);await gatedUI.event('stop');assert.equal(gatedUI.nodes.stop.disabled,true);
   assert.deepEqual(Object.keys(words.it).sort(),Object.keys(words.en).sort(),'Every UI label has Italian and English text');
   for(const [,key] of html.matchAll(/data-i18n="([^"]+)"/g))assert(words.it[key]&&words.en[key]);
   assert(!source.includes('.innerHTML'));assert(!source.includes('localStorage'));assert(!source.includes('response.create'));
-  console.log('PASS: author-voice mocked consent, IT/EN, late microphone/SDP cancellation, ordered transcription, queued utterance preservation, streaming PCM byte boundaries, explicit playback acknowledgements, barge-in, late audio suppression, microphone modes, timeouts, tab cleanup and protected local capability. No live provider, browser or audio device tested.');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+  clearTimeout(watchdog);
+  console.log('PASS: author-voice mocked startup stages, blocked audio recovery, microphone permission/errors, channel readiness, bounded waits, early provider errors, cancellation/late cleanup, consent, IT/EN, ordered transcription, queued utterances, PCM boundaries, playback acknowledgements, barge-in, microphone modes, tab cleanup and protected local capability. No live provider, browser or audio device tested.');
+})().catch(error=>{clearTimeout(watchdog);console.error(error);process.exitCode=1;});

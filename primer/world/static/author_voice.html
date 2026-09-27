@@ -41,11 +41,13 @@
         <div id="presence" class="presence" aria-hidden="true"><span></span></div>
         <p id="place" class="eyebrow"></p><h2 id="scene-title"></h2><p id="voice-state" class="voice-state" role="status" aria-live="polite"></p>
         <div class="voice-actions"><button id="start" class="primary" type="button" data-i18n="start">Inizia a parlare</button><button id="stop" class="stop" type="button" data-i18n="stop" disabled>Termina</button><button id="mute" type="button" aria-pressed="false" data-i18n="mute" disabled>Spegni il microfono</button></div>
+        <button id="enable-audio" class="primary" type="button" hidden data-i18n="enable_audio">Attiva l’audio</button>
         <label class="noise-toggle check"><input id="noisy" type="checkbox"><span data-i18n="noisy">Sono in un posto rumoroso: tengo premuto per parlare</span></label>
         <button id="talk" class="talk" type="button" hidden disabled data-i18n="hold">Tieni premuto per parlare</button>
         <p id="mic-note" class="fine"></p>
         <div id="live-caption" class="caption" hidden><p id="caption-label" class="eyebrow"></p><p id="caption-text" class="spoken"></p><p id="caption-delivery" class="fine"></p></div>
       </div>
+      <details class="panel"><summary data-i18n="startup_details">Diagnostica dell’avvio · senza audio o trascrizioni</summary><pre id="startup-diagnostic" data-i18n="startup_empty">La diagnostica apparirà al prossimo avvio.</pre></details>
       <div class="scene-actions panel"><p id="scene-help" class="fine"></p><div class="actions"><button id="introduce" type="button" data-i18n="introduce">Visita Lumi</button><button id="return" type="button" data-i18n="return">Un nuovo incontro</button></div></div>
       <section class="panel measures" aria-labelledby="metrics-title"><h2 id="metrics-title" data-i18n="metricsTitle">Il ritmo dell'ultimo scambio</h2><dl id="metrics"></dl><p class="fine" data-i18n="metricsNote">I tempi dalla pausa rilevata escludono i 700 ms di silenzio necessari a rilevarla e il precedente ritardo di rete. L’avvio della riproduzione è una stima tecnica: non dimostra che una frase sia stata ascoltata.</p></section>
       <details class="panel"><summary data-i18n="transcriptTitle">Parole e continuità</summary><p class="fine" data-i18n="transcriptNote">Una frase scritta dall'autore può essere interrotta prima di finire. Le etichette distinguono trascrizione e riproduzione.</p><div id="transcript"></div></details>

@@ -1,4 +1,4 @@
-# Latest: Primer Author Voice v1 (2026-09-26)
+# Latest: Primer Author Voice v1.1 (2026-09-27)
 
 The central author selected in the adult text comparison now has a separate voice
 rehearsal. GPT-5.4 with medium reasoning writes each exact spoken line and proposes
@@ -6,18 +6,25 @@ memory edits. Streaming speech starts when that first line is complete, while th
 same author call finishes its private bookkeeping. The microphone uses a
 transcription-only connection; it cannot improvise character replies.
 
-Extract `primer-author-voice-v1.zip`, open a terminal in its folder, and run:
+Extract `primer-author-voice-v1.1.zip`, open a terminal in its folder, and run:
 
 ```sh
 python3 author_voice.py --port 0 --state-dir ./author-voice-data
 ```
 
+Version 1.1 fixes a startup path where blocked audio playback could prevent the
+microphone permission request. It shows each connection stage, offers **Enable
+audio** when needed, and waits for an open voice channel before announcing that it
+is listening. Every startup wait has a timeout and a specific message. To keep
+existing trials, stop the old program and copy its `author-voice-data` folder into
+the new program folder before launching, then choose **Resume**.
+
 Read **START_HERE.txt** for the short bilingual guide, then
 [AUTHOR_VOICE.md](AUTHOR_VOICE.md) for the trial, timing definitions and limits.
 Use `python3 author_voice.py --version` to identify this build. Add `--no-api`
 to inspect the interface and saved trials without a key or paid calls.
-This remains an adult playing a fictional child aged 7–11. It starts fresh;
-the existing voice and A/B programs and their data are separate.
+This remains an adult playing a fictional child aged 7–11. Author Voice v1 data
+can be resumed; the older voice and A/B programs and their data are separate.
 
 Every accepted final participant transcript is saved before generation. Character
 edits commit only after complete playback and full validation. Interrupted lines
@@ -26,8 +33,10 @@ available to the author, including at the next visit. The exported report distin
 line readiness, speech, memory completion and interruptions.
 
 No live API, microphone, browser rendering or listening test has been performed in
-this development environment. The full suite passed 164 Python tests and six JavaScript checks;
-the final focused voice checks also passed. These checks use synthetic fixtures. The next adult rehearsal establishes actual latency and voice quality.
+this development environment. Synthetic checks cover blocked/rejected audio,
+microphone permission delays, voice-channel readiness, startup timeouts and late
+cancellation, alongside the existing audio and memory checks. The next adult
+rehearsal establishes actual latency and voice quality.
 
 # Latest: Primer Author Comparison v1.2 (2026-09-25)
 

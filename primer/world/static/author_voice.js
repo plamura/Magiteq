@@ -1,5 +1,6 @@
 'use strict';
 (function(root){
+  const START_PHASES=['microphone_permission','audio_starting','voice_preparing','service_connecting','transport_connecting'];
   // The author owns every spoken word. This client only transcribes and plays PCM.
   class PCMPlayer {
     constructor(context, callbacks={}, timers={setTimeout,clearTimeout}, now=()=>performance.now()) {
@@ -44,35 +45,92 @@
     queue(fn){const task=this.serial.then(fn);this.serial=task.catch(()=>{});return task;}
     async request(path,body,options={}){return this.d.api(path,body,options);}
     valid(epoch){return this.epoch===epoch&&(this.active||this.starting);}
+    startup(stage){
+      this.startStage=stage;this.startTrace.push({stage,elapsed_ms:Math.max(0,Math.round(this.now()-this.startBegan))});
+      this.emit('phase',stage);this.emit('startup',this.diagnostics());
+    }
+    diagnostics(){
+      return {stage:this.startStage||'idle',steps:(this.startTrace||[]).slice(),
+        audio_state:this.context?.state||'closed',microphone_acquired:!!this.stream,
+        peer_state:this.pc?.connectionState||'closed',channel_state:this.dc?.readyState||'closed',
+        error:this.startError||null};
+    }
+    wake(){for(const check of this.readyChecks||[])check();}
+    bounded(promise,ms,code){
+      const signal=this.startAbort.signal;
+      return new Promise((resolve,reject)=>{
+        let settled=false;
+        const finish=(error,value)=>{if(settled)return;settled=true;this.untimer(timer);signal.removeEventListener('abort',abort);error?reject(error):resolve(value);};
+        const abort=()=>finish(new Error('start_cancelled'));
+        const timer=this.timer(()=>finish(new Error(code)),ms);
+        signal.addEventListener('abort',abort,{once:true});
+        if(signal.aborted)abort();
+        Promise.resolve(promise).then(value=>finish(null,value),error=>finish(error));
+      });
+    }
+    async waitReady(check,ms,code){
+      let test;
+      const promise=new Promise((resolve,reject)=>{test=()=>{try{if(check())resolve();}catch(error){reject(error);}};this.readyChecks.add(test);test();});
+      try{await this.bounded(promise,ms,code);}finally{this.readyChecks.delete(test);}
+    }
+    resumeAudio(){
+      const context=this.context;if(!context||context.state==='closed')return;
+      // Called directly from Start and from the explicit audio button. A pending
+      // resume promise must never prevent requesting microphone permission.
+      try{Promise.resolve(context.resume()).then(()=>this.wake(),()=>this.wake());}catch(_){this.wake();}
+    }
     async start(trial,consent) {
       if(this.active||this.starting)return;
       const epoch=++this.epoch;this.starting=true;this.trial=trial;this.startId=this.d.uuid();this.revision=0;this.records.clear();this.pending.clear();this.order=[];this.seen.clear();this.buffer=[];this.bufferBytes=0;this.unsent=[];this.nextCursor=0;this.activeTurn=null;this.awaiting=null;this.speaking=false;this.inputItem=null;this.muted=false;this.holding=false;
-      this.emit('phase','connecting');
-      this.startAbort=new AbortController();this.timer(()=>{if(this.valid(epoch))this.stop('start_timeout');},50000);
+      this.startBegan=this.now();this.startTrace=[];this.startError=null;this.readyChecks=new Set();this.startAbort=new AbortController();
+      this.startup('microphone_permission');
       try{
-        const context=this.d.audioContext();this.context=context;await context.resume();if(!this.valid(epoch))return;
-        const stream=await this.d.getMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+        const context=this.d.audioContext();this.context=context;context.onstatechange=()=>{this.wake();this.emit('startup',this.diagnostics());};this.resumeAudio();
+        // Request permission in the same click, regardless of suspended playback.
+        const acquiring=Promise.resolve(this.d.getMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})).then(stream=>{
+          if(!this.valid(epoch)){stream.getTracks().forEach(track=>track.stop());throw new Error('start_cancelled');}return stream;
+        });
+        const stream=await this.bounded(acquiring,30000,'microphone_permission_timeout');
         if(!this.valid(epoch)){stream.getTracks().forEach(track=>track.stop());return;}
+        if(!stream.getAudioTracks().length)throw new Error('microphone_missing');
         this.stream=stream;this.applyMic();
+        for(const track of stream.getAudioTracks())track.onended=()=>{if(this.valid(epoch))this.stop('microphone_lost');};
+        this.startup('audio_starting');this.resumeAudio();
+        await this.waitReady(()=>context.state==='running',20000,'audio_start_timeout');if(!this.valid(epoch))return;
+        this.startup('voice_preparing');
         const pc=this.d.peer();this.pc=pc;for(const track of stream.getTracks())pc.addTrack(track,stream);
-        pc.onconnectionstatechange=()=>{if(this.valid(epoch)&&['failed','disconnected','closed'].includes(pc.connectionState))this.stop('connection_lost');};
-        const dc=pc.createDataChannel('oai-events');this.dc=dc;
-        dc.onmessage=event=>{if(!this.valid(epoch))return;try{const data=JSON.parse(event.data);this.input(data);}catch(_){this.stop('bad_event');}};
+        pc.onconnectionstatechange=()=>{this.wake();if(this.valid(epoch)&&['failed','disconnected','closed'].includes(pc.connectionState))this.stop('connection_lost');};
+        const dc=pc.createDataChannel('oai-events');this.dc=dc;dc.onopen=()=>this.wake();
+        dc.onmessage=event=>{if(!this.valid(epoch))return;try{
+          const data=JSON.parse(event.data);
+          if(data.type==='error'){this.stop('transcription_failed');return;}
+          this.input(data);
+        }catch(_){this.stop('bad_event');}};
         dc.onclose=()=>{if(this.valid(epoch))this.stop('connection_lost');};dc.onerror=()=>{if(this.valid(epoch))this.stop('connection_lost');};
-        const offer=await pc.createOffer();if(!this.valid(epoch))return;
-        await pc.setLocalDescription(offer);if(!this.valid(epoch))return;
-        const response=await this.request('/api/start',{trial,start_id:this.startId,sdp:pc.localDescription?.sdp||offer.sdp,...consent},{signal:this.startAbort.signal,timeout:50000});
-        if(!this.valid(epoch)){if(response.session)this.request('/api/stop',{session:response.session}).catch(()=>{});return;}
+        const offer=await this.bounded(pc.createOffer(),8000,'voice_preparation_timeout');if(!this.valid(epoch))return;
+        await this.bounded(pc.setLocalDescription(offer),8000,'voice_preparation_timeout');if(!this.valid(epoch))return;
+        this.startup('service_connecting');
+        const response=await this.bounded(this.request('/api/start',{trial,start_id:this.startId,sdp:pc.localDescription?.sdp||offer.sdp,...consent},{signal:this.startAbort.signal,timeout:48000}).then(response=>{
+          if(!this.valid(epoch)){if(response.session)this.request('/api/stop',{session:response.session}).catch(()=>{});throw new Error('start_cancelled');}return response;
+        }).catch(error=>{if(error.name==='AbortError'&&this.valid(epoch))throw new Error('service_timeout');throw error;}),48000,'service_timeout');
+        if(!this.valid(epoch))return;
         this.session=response.session;
         if(typeof this.session!=='string'||typeof response.sdp!=='string')throw new Error('bad_start');
-        await pc.setRemoteDescription({type:'answer',sdp:response.sdp});if(!this.valid(epoch))return;
-        for(const id of [...this.timerIds])this.untimer(id);
-        this.starting=false;this.active=true;this.startedAt=this.now();
+        this.startup('transport_connecting');
+        await this.bounded(pc.setRemoteDescription({type:'answer',sdp:response.sdp}),8000,'transport_timeout');if(!this.valid(epoch))return;
+        // An SDP answer is not an open WebRTC data channel. Keep a timeout until
+        // the transport can actually deliver transcriptions and VAD events.
+        await this.waitReady(()=>dc.readyState==='open',15000,'transport_timeout');if(!this.valid(epoch))return;
+        this.starting=false;this.active=true;this.startedAt=this.now();this.applyMic();
         const remaining=Number.isFinite(response.expires_at)?Math.max(0,response.expires_at*1000-Date.now()):300000;
         this.deadline=this.now()+Math.min(300000,remaining);this.timer(()=>this.stop('time_limit'),Math.min(300000,remaining));
-        this.emit('state',response.state);this.emit('phase',this.noisy?'hold_ready':'listening');this.emit('mic',this.micState());
+        this.emit('state',response.state);this.startup(this.noisy?'hold_ready':'listening');
         this.poll(epoch);this.tick(epoch);
-      }catch(error){if(this.valid(epoch))this.stop(error.name==='NotAllowedError'?'microphone_denied':Object.hasOwn(words.it,error.message)?error.message:'connection_failed');}
+      }catch(error){if(this.valid(epoch)){
+        const names={NotAllowedError:'microphone_denied',NotFoundError:'microphone_missing',NotReadableError:'microphone_busy',SecurityError:'microphone_denied'};
+        this.startError=names[error.name]||(Object.hasOwn(words.it,error.message)?error.message:'connection_failed');
+        this.lastStartup=this.diagnostics();this.emit('startup',this.lastStartup);this.stop(this.startError);
+      }}
     }
     tick(epoch){if(!this.active||this.epoch!==epoch)return;this.emit('remaining',Math.max(0,this.deadline-this.now()));this.timer(()=>this.tick(epoch),500);}
     async poll(epoch){
@@ -199,7 +257,7 @@
       this.cancelRecord(current);this.buffer=[];this.bufferBytes=0;
       if(needed)this.queue(()=>{if(this.active&&this.epoch===epoch)return this.request('/api/interrupt',{session});}).catch(()=>{if(this.active&&this.epoch===epoch)this.stop('connection_lost');});
     }
-    micState(){return {muted:this.muted,noisy:this.noisy,holding:this.holding,enabled:!this.muted&&(!this.noisy||this.holding)};}
+    micState(){return {muted:this.muted,noisy:this.noisy,holding:this.holding,enabled:this.active&&!this.muted&&(!this.noisy||this.holding)};}
     applyMic(){const state=this.micState();this.stream?.getAudioTracks().forEach(track=>{track.enabled=state.enabled;});this.emit('mic',state);}
     setMuted(value){this.muted=!!value;this.holding=false;this.applyMic();}
     setNoisy(value){this.noisy=!!value;this.holding=false;this.applyMic();}
@@ -207,14 +265,15 @@
     stop(reason='ended'){
       if(!this.active&&!this.starting)return this.serial;
       const session=this.session,startId=this.startId,trial=this.trial;this.cancelRecord(this.records.get(this.activeTurn));
-      this.active=false;this.starting=false;this.epoch++;this.revision++;this.session=null;this.awaiting=null;this.buffer=[];this.bufferBytes=0;this.holding=false;
+      if(this.starting&&!['ended','page_hidden','page_left'].includes(reason))this.startError=reason;
+      this.lastStartup=this.diagnostics();this.emit('startup',this.lastStartup);this.active=false;this.starting=false;this.epoch++;this.revision++;this.session=null;this.awaiting=null;this.buffer=[];this.bufferBytes=0;this.holding=false;
       for(const id of [...this.timerIds])this.untimer(id);
       this.startAbort?.abort();for(const abort of this.aborters)abort.abort();this.aborters.clear();
       for(const record of this.records.values())record.player?.cancel();
-      if(this.dc){this.dc.onmessage=null;this.dc.onclose=null;this.dc.onerror=null;try{this.dc.close();}catch(_){}this.dc=null;}
+      if(this.dc){this.dc.onopen=null;this.dc.onmessage=null;this.dc.onclose=null;this.dc.onerror=null;try{this.dc.close();}catch(_){}this.dc=null;}
       if(this.pc){this.pc.onconnectionstatechange=null;try{this.pc.close();}catch(_){}this.pc=null;}
-      this.stream?.getTracks().forEach(track=>track.stop());this.stream=null;
-      if(this.context){try{Promise.resolve(this.context.close()).catch(()=>{});}catch(_){}this.context=null;}
+      this.stream?.getTracks().forEach(track=>{track.onended=null;track.stop();});this.stream=null;
+      if(this.context){this.context.onstatechange=null;try{Promise.resolve(this.context.close()).catch(()=>{});}catch(_){}this.context=null;}
       this.pending.clear();this.order=[];this.emit('phase',reason);this.emit('remaining',0);this.emit('mic',{muted:true,noisy:this.noisy,holding:false,enabled:false});
       if(session||startId)return this.queue(()=>session?this.request('/api/stop',{session}):this.request('/api/stop_pending',{trial,start_id:startId})).then(()=>this.emit('stopped'),()=>this.emit('problem','stop_not_confirmed'));
       return this.serial;
@@ -223,12 +282,63 @@
 
   const words={
     it:{language:'Lingua',eyebrow:'IL LABORATORIO DELLA VOCE',title:'Una voce. Un incontro.',lede:"L'autore scrive, il Mago e Lumi prendono la parola. Proviamo il ritmo di una conversazione che ricorda.",setupTitle:'Chi interpreti oggi?',setupHint:'Questa prova è per un adulto che interpreta un personaggio immaginario di 7–11 anni.',nickname:'Nome di fantasia',age:'Età del personaggio',gender:'Personaggio e Lumi',girl:'Bambina',boy:'Bambino',neutral:'Neutro',voice:'Voce di Lumi',create:"Prepara l'incontro",resumeLabel:'Oppure riprendi una prova salvata',resume:'Riprendi',permissionsTitle:'Prima di iniziare',adult:'Sono adulto/a e svolgo io questa prova.',fictional:'Uso solo personaggi e situazioni immaginari, senza dati di bambini reali.',retain:'Accetto di salvare sul mio computer trascrizioni, memorie e tempi della prova, fino alla loro eliminazione.',dataNote:"Microfono, parole e contesto sono inviati a OpenAI e comportano costi API. Le voci sono generate dall'AI. Questa prova non attiva la conservazione zero dei dati presso il fornitore.",start:'Inizia a parlare',stop:'Termina',mute:'Spegni il microfono',unmute:'Riaccendi il microfono',noisy:'Sono in un posto rumoroso: tengo premuto per parlare',hold:'Tieni premuto per parlare',holding:'Parla · rilascia per finire',introduce:'Visita Lumi',return:'Un nuovo incontro',metricsTitle:"Il ritmo dell'ultimo scambio",metricsNote:"I tempi dalla pausa rilevata escludono i 700 ms di silenzio necessari a rilevarla e il precedente ritardo di rete. L’avvio della riproduzione è una stima tecnica: non dimostra che una frase sia stata ascoltata.",transcriptTitle:'Parole e continuità',transcriptNote:"Una frase scritta dall'autore può essere interrotta prima di finire. Le etichette distinguono trascrizione e riproduzione.",export:'Scarica il resoconto JSON',refresh:'Aggiorna lo stato',newTrial:"Un'altra prova",delete:'Elimina questa prova dal computer',deleteWarning:'Elimina trascrizioni e memorie locali di questa prova. Eventuali esportazioni e dati presso il fornitore non vengono eliminati.',deleteYes:'Sì, elimina',keep:'Conserva',footer:'Magiteq · Prova narrativa adulta · Massimo 5 minuti per sessione',wizard:'Il Mago',lumi:'Lumi',garden:'NEL GIARDINO',house:'A CASA DI LUMI',encounter:'Incontro',turns:'Scambi',you:'Tu',connecting:'Accendo la voce…',listening:'Ti ascolta.',speaking:'Sta parlando.',thinking:"L'autore sta scrivendo…",hold_ready:'Tieni premuto il pulsante per parlare.',ready:'Quando vuoi, inizia e di’ ciao.',ended:'Conversazione terminata. Microfono spento.',session_ended:'Sessione terminata. Microfono spento.',time_limit:'I cinque minuti sono terminati. Microfono spento.',page_hidden:'Microfono spento perché hai lasciato la pagina.',page_left:'Microfono spento.',connection_failed:'Connessione non riuscita. Controlla rete, microfono e configurazione API.',connection_lost:'Connessione interrotta. Microfono spento. Puoi avviare una nuova sessione.',start_timeout:'Il collegamento ha impiegato troppo tempo. Microfono spento.',microphone_denied:'Consenti il microfono nel browser, poi riprova.',transcription_failed:'La trascrizione non è riuscita. Microfono spento.',transcription_timeout:'La trascrizione non è arrivata in tempo. Microfono spento.',turn_failed:'La richiesta non è stata confermata. Microfono spento; nessun tentativo automatico.',audio_failed:'Riproduzione interrotta per un problema audio. Microfono spento.',save_failed:'Il salvataggio non è stato confermato. Microfono spento: aggiorna lo stato prima di riprovare.',stop_not_confirmed:'Microfono e audio sono spenti. Il server non ha confermato la chiusura: aggiorna lo stato.',bad_event:'La sessione ha ricevuto dati inattesi. Microfono spento.',provider_error:'La risposta non è riuscita. Puoi continuare o terminare.',turn_limit:'Hai raggiunto il limite di questa prova.',transcript_too_long:'La trascrizione è troppo lunga per questa prova. Microfono spento.',audio_buffer_limit:'Il limite audio della prova è stato raggiunto. Microfono spento.',missing_key:'Apri il collegamento completo stampato dal programma, compresa la parte #key.',unavailable:"API non configurata. Puoi leggere le prove salvate; per parlare, riavvia il programma con la chiave API.",agreements:'Seleziona le tre conferme per preparare la prova e parlare.',generic_error:'Operazione non riuscita. Controlla che il programma sia ancora in esecuzione.',mic_open:'Microfono aperto. Puoi interrompere parlando. Le cuffie aiutano a evitare l’eco.',mic_muted:'Microfono spento.',mic_hold:'Microfono spento finché non tieni premuto. Puoi usare anche la barra spaziatrice con il pulsante selezionato.',scene_active:'Termina la voce prima di cambiare incontro.',scene_first:'Parla prima con il Mago. Dopo uno scambio, termina e scegli «Visita Lumi».',scene_visit:'Se hai accettato l’invito del Mago, termina la voce e scegli «Visita Lumi».',scene_lumi:'Sei a casa di Lumi. Un nuovo incontro conserva le memorie e apre una nuova visita.',generated:'Frase generata · riproduzione non ancora iniziata',playing:'Riproduzione in corso',completed:'Riproduzione completata',interrupted:'Interrotta · potrebbe essere stata riprodotta solo in parte',transcribed:'Trascrizione del microfono',not_played:'Non riprodotta',unknown:'Riproduzione non confermata',no_words:'Le parole della prova appariranno qui.',no_metrics:'I tempi appariranno dopo il primo scambio.',author_first_line_ms:'Autore → frase pronta',author_complete_ms:'Autore → memorie pronte',first_audio_ms:'Richiesta → voce',end_to_audio_ms:'Pausa rilevata → voce',stt_delay_ms:'Pausa rilevata → testo',playback_ms:'Durata riprodotta',audio_gaps:'Pause nel flusso audio',deleted:'Prova eliminata dal computer.',trial_active:'Questa prova risulta già attiva. Attendi la chiusura della sessione e aggiorna lo stato.',session_already_active:'Questa prova risulta già attiva. Chiudi l’altra sessione e aggiorna lo stato.',session_rate_limit:'Hai raggiunto il limite di quattro avvii in un’ora per questa cartella dati. Attendi prima di avviare di nuovo.',trial_limit:'Hai raggiunto il limite della prova (40 scambi) o delle prove salvate (20).',provider_auth_failed:'La chiave API non è stata accettata. Riavvia il programma e controlla la chiave.',provider_rate_limited:'Il fornitore ha segnalato un limite di richieste o credito. Controlla l’account API prima di riprovare.',usage_file_unreadable:'Il registro locale dell’uso non è leggibile. Riavvia il programma dopo aver controllato la cartella dei dati; non è stata avviata una nuova richiesta.'},
-    en:{language:'Language',eyebrow:'THE VOICE WORKSHOP',title:'A voice. An encounter.',lede:'The author writes; the Wizard and Lumi speak. Let’s try the rhythm of a conversation that remembers.',setupTitle:'Who are you playing today?',setupHint:'This trial is for an adult playing a fictional character aged 7–11.',nickname:'Fictional name',age:'Character’s age',gender:'Character and Lumi',girl:'Girl',boy:'Boy',neutral:'Neutral',voice:'Lumi’s voice',create:'Prepare the encounter',resumeLabel:'Or resume a saved trial',resume:'Resume',permissionsTitle:'Before you begin',adult:'I am an adult and will conduct this trial myself.',fictional:'I will use fictional characters and situations only, with no real children’s data.',retain:'I agree to save transcripts, memories and trial timings on my computer until I delete them.',dataNote:'Microphone audio, words and context are sent to OpenAI and incur API charges. The voices are AI generated. This trial does not enable zero data retention with the provider.',start:'Start talking',stop:'End conversation',mute:'Mute microphone',unmute:'Unmute microphone',noisy:'It is noisy here: hold a button to speak',hold:'Hold to speak',holding:'Speak · release to finish',introduce:'Visit Lumi',return:'A new encounter',metricsTitle:'The rhythm of the latest exchange',metricsNote:'Timings from a detected pause exclude the 700 ms of silence needed to detect it and the preceding network delay. Playback start is a technical estimate; it does not prove that a sentence was heard.',transcriptTitle:'Words and continuity',transcriptNote:'A line written by the author may be interrupted before it finishes. Labels distinguish transcription and playback.',export:'Download JSON report',refresh:'Refresh state',newTrial:'Another trial',delete:'Delete this trial from the computer',deleteWarning:'Delete this trial’s local transcripts and memories. Exported copies and data held by the provider are not deleted.',deleteYes:'Yes, delete',keep:'Keep',footer:'Magiteq · Adult fictional trial · Up to 5 minutes per session',wizard:'The Wizard',lumi:'Lumi',garden:'IN THE GARDEN',house:'AT LUMI’S HOUSE',encounter:'Encounter',turns:'Exchanges',you:'You',connecting:'Connecting the voice…',listening:'Listening to you.',speaking:'Speaking.',thinking:'The author is writing…',hold_ready:'Hold the button to speak.',ready:'When you are ready, start and say hello.',ended:'Conversation ended. Microphone off.',session_ended:'Session ended. Microphone off.',time_limit:'The five minutes are over. Microphone off.',page_hidden:'Microphone off because you left this page.',page_left:'Microphone off.',connection_failed:'Could not connect. Check your network, microphone and API configuration.',connection_lost:'Connection lost. Microphone off. You can start a new session.',start_timeout:'The connection took too long. Microphone off.',microphone_denied:'Allow the microphone in your browser, then try again.',transcription_failed:'Transcription failed. Microphone off.',transcription_timeout:'Transcription did not arrive in time. Microphone off.',turn_failed:'The request was not confirmed. Microphone off; no automatic retry.',audio_failed:'Playback stopped because of an audio problem. Microphone off.',save_failed:'Saving was not confirmed. Microphone off: refresh the state before trying again.',stop_not_confirmed:'Microphone and audio are off. The server did not confirm closure: refresh the state.',bad_event:'The session received unexpected data. Microphone off.',provider_error:'The response failed. You can continue or end the session.',turn_limit:'You have reached this trial’s limit.',transcript_too_long:'The transcript is too long for this trial. Microphone off.',audio_buffer_limit:'This trial’s audio limit was reached. Microphone off.',missing_key:'Open the complete link printed by the program, including its #key part.',unavailable:'API not configured. You can read saved trials; to talk, restart the program with your API key.',agreements:'Select the three confirmations to prepare the trial and talk.',generic_error:'The operation failed. Check that the program is still running.',mic_open:'Microphone open. Speak to interrupt. Headphones help prevent echo.',mic_muted:'Microphone muted.',mic_hold:'Microphone off until you hold the button. You can also hold Space while the button has focus.',scene_active:'End the voice session before changing encounters.',scene_first:'Talk with the Wizard first. After one exchange, end the session and choose “Visit Lumi”.',scene_visit:'If you have accepted the Wizard’s invitation, end the voice session and choose “Visit Lumi”.',scene_lumi:'You are at Lumi’s house. A new encounter keeps the memories and opens a new visit.',generated:'Generated line · playback has not started',playing:'Playing',completed:'Playback completed',interrupted:'Interrupted · may have played only in part',transcribed:'Microphone transcript',not_played:'Not played',unknown:'Playback not confirmed',no_words:'The words from the trial will appear here.',no_metrics:'Timings will appear after the first exchange.',author_first_line_ms:'Author → line ready',author_complete_ms:'Author → memories ready',first_audio_ms:'Request → voice',end_to_audio_ms:'Detected pause → voice',stt_delay_ms:'Detected pause → text',playback_ms:'Playback duration',audio_gaps:'Audio stream gaps',deleted:'Trial deleted from this computer.',trial_active:'This trial is already active. Wait for the session to close, then refresh the state.',session_already_active:'This trial is already active. Close the other session, then refresh the state.',session_rate_limit:'This trial has reached its limit of four starts in an hour. Wait before starting again.',trial_limit:'The trial limit (40 exchanges) or saved-trial limit (20) has been reached.',provider_auth_failed:'The API key was not accepted. Restart the program and check the key.',provider_rate_limited:'The provider reported a request or credit limit. Check your API account before trying again.',usage_file_unreadable:'The local usage record cannot be read. Check the data folder before restarting the program; no new request was started.'}
+    en:{language:'Language',eyebrow:'THE VOICE WORKSHOP',title:'A voice. An encounter.',lede:'The author writes; the Wizard and Lumi speak. Let’s try the rhythm of a conversation that remembers.',setupTitle:'Who are you playing today?',setupHint:'This trial is for an adult playing a fictional character aged 7–11.',nickname:'Fictional name',age:'Character’s age',gender:'Character and Lumi',girl:'Girl',boy:'Boy',neutral:'Neutral',voice:'Lumi’s voice',create:'Prepare the encounter',resumeLabel:'Or resume a saved trial',resume:'Resume',permissionsTitle:'Before you begin',adult:'I am an adult and will conduct this trial myself.',fictional:'I will use fictional characters and situations only, with no real children’s data.',retain:'I agree to save transcripts, memories and trial timings on my computer until I delete them.',dataNote:'Microphone audio, words and context are sent to OpenAI and incur API charges. The voices are AI generated. This trial does not enable zero data retention with the provider.',start:'Start talking',stop:'End conversation',mute:'Mute microphone',unmute:'Unmute microphone',noisy:'It is noisy here: hold a button to speak',hold:'Hold to speak',holding:'Speak · release to finish',introduce:'Visit Lumi',return:'A new encounter',metricsTitle:'The rhythm of the latest exchange',metricsNote:'Timings from a detected pause exclude the 700 ms of silence needed to detect it and the preceding network delay. Playback start is a technical estimate; it does not prove that a sentence was heard.',transcriptTitle:'Words and continuity',transcriptNote:'A line written by the author may be interrupted before it finishes. Labels distinguish transcription and playback.',export:'Download JSON report',refresh:'Refresh state',newTrial:'Another trial',delete:'Delete this trial from the computer',deleteWarning:'Delete this trial’s local transcripts and memories. Exported copies and data held by the provider are not deleted.',deleteYes:'Yes, delete',keep:'Keep',footer:'Magiteq · Adult fictional trial · Up to 5 minutes per session',wizard:'The Wizard',lumi:'Lumi',garden:'IN THE GARDEN',house:'AT LUMI’S HOUSE',encounter:'Encounter',turns:'Exchanges',you:'You',connecting:'Connecting the voice…',listening:'Listening to you.',speaking:'Speaking.',thinking:'The author is writing…',hold_ready:'Hold the button to speak.',ready:'When you are ready, start and say hello.',ended:'Conversation ended. Microphone off.',session_ended:'Session ended. Microphone off.',time_limit:'The five minutes are over. Microphone off.',page_hidden:'Microphone off because you left this page.',page_left:'Microphone off.',connection_failed:'Could not connect. Check your network, microphone and API configuration.',connection_lost:'Connection lost. Microphone off. You can start a new session.',start_timeout:'The connection took too long. Microphone off.',microphone_denied:'Allow the microphone in your browser, then try again.',transcription_failed:'Transcription failed. Microphone off.',transcription_timeout:'Transcription did not arrive in time. Microphone off.',turn_failed:'The request was not confirmed. Microphone off; no automatic retry.',audio_failed:'Playback stopped because of an audio problem. Microphone off.',save_failed:'Saving was not confirmed. Microphone off: refresh the state before trying again.',stop_not_confirmed:'Microphone and audio are off. The server did not confirm closure: refresh the state.',bad_event:'The session received unexpected data. Microphone off.',provider_error:'The response failed. You can continue or end the session.',turn_limit:'You have reached this trial’s limit.',transcript_too_long:'The transcript is too long for this trial. Microphone off.',audio_buffer_limit:'This trial’s audio limit was reached. Microphone off.',missing_key:'Open the complete link printed by the program, including its #key part.',unavailable:'API not configured. You can read saved trials; to talk, restart the program with your API key.',agreements:'Select the three confirmations to prepare the trial and talk.',generic_error:'The operation failed. Check that the program is still running.',mic_open:'Microphone open. Speak to interrupt. Headphones help prevent echo.',mic_muted:'Microphone muted.',mic_hold:'Microphone off until you hold the button. You can also hold Space while the button has focus.',scene_active:'End the voice session before changing encounters.',scene_first:'Talk with the Wizard first. After one exchange, end the session and choose “Visit Lumi”.',scene_visit:'If you have accepted the Wizard’s invitation, end the voice session and choose “Visit Lumi”.',scene_lumi:'You are at Lumi’s house. A new encounter keeps the memories and opens a new visit.',generated:'Generated line · playback has not started',playing:'Playing',completed:'Playback completed',interrupted:'Interrupted · may have played only in part',transcribed:'Microphone transcript',not_played:'Not played',unknown:'Playback not confirmed',no_words:'The words from the trial will appear here.',no_metrics:'Timings will appear after the first exchange.',author_first_line_ms:'Author → line ready',author_complete_ms:'Author → memories ready',first_audio_ms:'Request → voice',end_to_audio_ms:'Detected pause → voice',stt_delay_ms:'Detected pause → text',playback_ms:'Playback duration',audio_gaps:'Audio stream gaps',deleted:'Trial deleted from this computer.',trial_active:'This trial is already active. Wait for the session to close, then refresh the state.',session_already_active:'This trial is already active. Close the other session, then refresh the state.',session_rate_limit:'This data folder has reached its limit of four starts in an hour. Wait before starting again.',trial_limit:'The trial limit (40 exchanges) or saved-trial limit (20) has been reached.',provider_auth_failed:'The API key was not accepted. Restart the program and check the key.',provider_rate_limited:'The provider reported a request or credit limit. Check your API account before trying again.',usage_file_unreadable:'The local usage record cannot be read. Check the data folder before restarting the program; no new request was started.'}
   };
+
+  Object.assign(words.it,{
+    microphone_permission:'Consenti l’accesso al microfono nella richiesta del browser…',
+    audio_starting:'Microfono autorizzato. Attivazione dell’audio… Se serve, premi «Attiva l’audio».',
+    voice_preparing:'Microfono e audio pronti. Preparazione del collegamento…',
+    service_connecting:'Collegamento al servizio vocale… Attendi prima di parlare.',
+    transport_connecting:'Apertura del canale vocale… Attendi prima di parlare.',
+    enable_audio:'Attiva l’audio',
+    mic_preparing:'Microfono autorizzato. L’ascolto inizierà quando il collegamento sarà pronto.',
+    mic_permission_pending:'In attesa dell’autorizzazione del microfono nel browser.',
+    microphone_permission_timeout:'Il browser non ha completato l’accesso al microfono. Controlla la richiesta di permesso o l’icona del microfono nella barra degli indirizzi, poi premi Inizia a parlare.',
+    microphone_missing:'Nessun microfono disponibile. Collega o seleziona un microfono, poi riprova.',
+    microphone_busy:'Il browser non riesce ad aprire il microfono. Controlla il dispositivo selezionato e le altre applicazioni audio.',
+    microphone_lost:'Il microfono è stato scollegato o il permesso è cambiato. Ricollegalo, poi riprova.',
+    audio_start_timeout:'Il browser non ha attivato la riproduzione audio. Premi Inizia a parlare e poi Attiva l’audio, se compare. Controlla anche l’uscita audio del computer.',
+    voice_preparation_timeout:'Il browser non ha preparato il collegamento vocale in tempo. Microfono chiuso; premi Inizia a parlare per riprovare.',
+    service_timeout:'Il servizio vocale non ha risposto in tempo. Microfono chiuso; controlla rete e account API.',
+    transport_timeout:'Il servizio ha risposto, ma il canale vocale non si è aperto. Controlla se una VPN o un filtro di rete blocca WebRTC, poi riprova.',
+    startup_details:'Diagnostica dell’avvio · senza audio o trascrizioni',
+    startup_empty:'La diagnostica apparirà al prossimo avvio.',
+    provider_connection_failed:'Il programma non riesce a raggiungere il servizio vocale. Controlla la connessione Internet del computer.',
+    provider_timeout:'Il servizio vocale ha superato il tempo di attesa. Premi Inizia a parlare per riprovare.',
+    provider_request_failed:'Il servizio ha rifiutato la richiesta vocale. Scarica il resoconto per controllare la fase di avvio.',
+    provider_invalid_session:'Il servizio non ha restituito la sessione di trascrizione prevista. Scarica il resoconto per controllare la fase di avvio.',
+    provider_invalid_sdp:'Il servizio non ha restituito un collegamento vocale valido. Scarica il resoconto per controllare la fase di avvio.'
+  });
+  Object.assign(words.en,{
+    microphone_permission:'Allow microphone access in the browser’s permission prompt…',
+    audio_starting:'Microphone allowed. Activating playback… Press “Enable audio” if needed.',
+    voice_preparing:'Microphone and audio ready. Preparing the connection…',
+    service_connecting:'Connecting to the voice service… Please wait before speaking.',
+    transport_connecting:'Opening the voice channel… Please wait before speaking.',
+    enable_audio:'Enable audio',
+    mic_preparing:'Microphone allowed. Listening will begin when the connection is ready.',
+    mic_permission_pending:'Waiting for microphone permission in the browser.',
+    microphone_permission_timeout:'The browser has not completed microphone access. Check its permission prompt or address-bar microphone icon, then press Start talking.',
+    microphone_missing:'No microphone is available. Connect or select a microphone, then try again.',
+    microphone_busy:'The browser could not open the microphone. Check the selected device and other audio applications.',
+    microphone_lost:'The microphone was disconnected or its permission changed. Reconnect it, then try again.',
+    audio_start_timeout:'The browser did not activate playback. Press Start talking, then Enable audio if it appears. Also check the computer’s audio output.',
+    voice_preparation_timeout:'The browser did not prepare the voice connection in time. Microphone closed; press Start talking to retry.',
+    service_timeout:'The voice service did not answer in time. Microphone closed; check your network and API account.',
+    transport_timeout:'The service answered, but the voice channel did not open. Check whether a VPN or network filter blocks WebRTC, then try again.',
+    startup_details:'Startup diagnostics · no audio or transcripts',
+    startup_empty:'Diagnostics will appear when you next start voice.',
+    provider_connection_failed:'The program could not reach the voice service. Check the computer’s Internet connection.',
+    provider_timeout:'The voice service exceeded the waiting time. Press Start talking to retry.',
+    provider_request_failed:'The service rejected the voice request. Download the report to inspect the startup stage.',
+    provider_invalid_session:'The service did not return the expected transcription session. Download the report to inspect the startup stage.',
+    provider_invalid_sdp:'The service did not return a valid voice connection. Download the report to inspect the startup stage.'
+  });
 
   function boot(){
     const $=id=>document.getElementById(id),key=new URLSearchParams(location.hash.slice(1)).get('key');
-    let language='it',config=null,state=null,busy=false,phase='ready',mic={enabled:false,muted:false,noisy:false,holding:false},caption=null,metrics={},metricsTurn=null,uiEpoch=0;
+    let language='it',config=null,state=null,busy=false,phase='ready',mic={enabled:false,muted:false,noisy:false,holding:false},caption=null,metrics={},metricsTurn=null,uiEpoch=0,startupInfo=null;
     const t=key=>words[language][key]||words[language].generic_error;
     const status=(message,error=false)=>{$('status').textContent=message;$('status').className='status'+(error?' error':'');};
     async function api(path,body,options={}){
@@ -241,7 +351,8 @@
       }finally{clearTimeout(timeout);options.signal?.removeEventListener('abort',forward);}
     }
     const runtime=new VoiceRuntime({api,audioContext:()=>new (root.AudioContext||root.webkitAudioContext)(),getMedia:constraints=>navigator.mediaDevices.getUserMedia(constraints),peer:()=>new RTCPeerConnection(),uuid:()=>crypto.randomUUID(),event:(type,value)=>{
-      if(type==='phase'){phase=value;paint();if(!['connecting','listening','speaking','thinking','hold_ready'].includes(value)){status(t(value),!['ended','session_ended','time_limit','page_hidden','page_left'].includes(value));}}
+      if(type==='phase'){phase=value;paint();if(![...START_PHASES,'connecting','listening','speaking','thinking','hold_ready'].includes(value)){status(t(value),!['ended','session_ended','time_limit','page_hidden','page_left'].includes(value));}}
+      if(type==='startup'){startupInfo=value;$('startup-diagnostic').textContent=JSON.stringify(startupInfo,null,2);paintMic();}
       if(type==='state'&&value){state=value;paint();}
       if(type==='mic'){mic=value;paintMic();}
       if(type==='caption'){caption=value;if(state){const existing=state.transcript.find(entry=>entry.turn===value.turn&&entry.role==='assistant');if(existing)Object.assign(existing,{text:value.text,delivery:value.delivery});else state.transcript.push({id:'a_'+value.turn,turn:value.turn,role:'assistant',actor:value.actor,text:value.text,delivery:value.delivery});}paintCaption();paintTranscript();}
@@ -256,7 +367,8 @@
     function paintMic(){
       $('mute').textContent=t(mic.muted?'unmute':'mute');$('mute').setAttribute('aria-pressed',String(mic.muted));$('mute').disabled=!runtime.active;
       $('talk').hidden=!mic.noisy;$('talk').disabled=!runtime.active||mic.muted;$('talk').textContent=t(mic.holding?'holding':'hold');$('talk').setAttribute('aria-pressed',String(mic.holding));
-      $('mic-note').textContent=t(!runtime.active?'mic_muted':mic.muted?'mic_muted':mic.noisy?'mic_hold':'mic_open');
+      $('enable-audio').hidden=!(runtime.starting&&phase==='audio_starting'&&runtime.context?.state!=='running');
+      $('mic-note').textContent=t(runtime.starting?(runtime.stream?'mic_preparing':'mic_permission_pending'):!runtime.active?'mic_muted':mic.muted?'mic_muted':mic.noisy?'mic_hold':'mic_open');
     }
     const deliveryText=value=>t(({pending:'generated',stopped:'interrupted',superseded:'interrupted',failed:'unknown',unknown_after_restart:'unknown'})[value]||(value in words[language]?value:'unknown'));
     function paintCaption(){
@@ -279,7 +391,7 @@
       if(!entries.length){const note=document.createElement('p');note.className='fine';note.textContent=t('no_words');$('transcript').append(note);}
     }
     function paint(){
-      document.documentElement.lang=language;document.title='Primer · '+t('title');document.querySelectorAll('[data-i18n]').forEach(node=>{node.textContent=t(node.dataset.i18n);});
+      document.documentElement.lang=language;document.title='Primer · '+t('title');document.querySelectorAll('[data-i18n]').forEach(node=>{node.textContent=t(node.dataset.i18n);});if(startupInfo)$('startup-diagnostic').textContent=JSON.stringify(startupInfo,null,2);
       $('setup').hidden=!!state;$('trial').hidden=!state;$('create').disabled=busy||!key||!opted();$('resume').disabled=busy||!key;
       const running=active(),remoteActive=!!state?.active&&!runtime.active;
       $('start').disabled=busy||running||remoteActive||!opted()||!config?.available||!state||state.turn_count>=state.max_turns;
@@ -302,9 +414,10 @@
     async function refresh(){if(!state)return;const result=await api('/api/state?trial='+encodeURIComponent(state.id));state=result.state||result;if(state.latest_metrics){metrics=state.latest_metrics;metricsTurn=null;}paint();}
     $('language').addEventListener('change',()=>{language=$('language').value;paint();if(!key)status(t('missing_key'),true);});
     ['adult','fictional','retain'].forEach(id=>$(id).addEventListener('change',paint));
-    $('setup-form').addEventListener('submit',event=>{event.preventDefault();if(!opted()){status(t('agreements'));return;}action(async()=>{const response=await api('/api/new',{language,age:Number($('age').value),gender:$('gender').value,nickname:$('nickname').value.trim(),voice:$('voice').value,...consent()});state=response.state||response;phase='ready';caption=null;metrics={};status(t('ready'));await configRead();});});
-    $('resume').addEventListener('click',()=>action(async()=>{const response=await api('/api/state?trial='+encodeURIComponent($('saved-trial').value));state=response.state||response;language=state.profile.language;$('language').value=language;metrics=state.latest_metrics||{};phase='ready';caption=null;status(t('ready'));}));
+    $('setup-form').addEventListener('submit',event=>{event.preventDefault();if(!opted()){status(t('agreements'));return;}action(async()=>{const response=await api('/api/new',{language,age:Number($('age').value),gender:$('gender').value,nickname:$('nickname').value.trim(),voice:$('voice').value,...consent()});state=response.state||response;phase='ready';caption=null;metrics={};startupInfo=null;status(t('ready'));await configRead();});});
+    $('resume').addEventListener('click',()=>action(async()=>{const response=await api('/api/state?trial='+encodeURIComponent($('saved-trial').value));state=response.state||response;language=state.profile.language;$('language').value=language;metrics=state.latest_metrics||{};phase='ready';caption=null;startupInfo=null;status(t('ready'));}));
     $('start').addEventListener('click',()=>{if($('start').disabled||!state||!opted())return;caption=null;status('');runtime.start(state.id,consent());});
+    $('enable-audio').addEventListener('click',()=>runtime.resumeAudio());
     $('stop').addEventListener('click',async()=>{await runtime.stop('ended');await action(refresh);});
     $('mute').addEventListener('click',()=>runtime.setMuted(!runtime.muted));$('noisy').addEventListener('change',()=>runtime.setNoisy($('noisy').checked));
     const release=()=>runtime.hold(false);
@@ -314,10 +427,10 @@
     $('talk').addEventListener('keyup',event=>{if([' ','Enter'].includes(event.key)){event.preventDefault();release();}});
     for(const [id,which] of [['introduce','introduce'],['return','return']])$(id).addEventListener('click',()=>{if($(id).disabled)return;action(async()=>{const response=await api('/api/encounter',{trial:state.id,action:which});state=response.state||response;caption=null;phase='ready';metrics={};status(t('ready'));$('scene-title').scrollIntoView({block:'center',behavior:'smooth'});});});
     $('refresh').addEventListener('click',()=>action(refresh));
-    $('new-trial').addEventListener('click',()=>action(async()=>{state=null;caption=null;metrics={};phase='ready';status('');$('delete-confirm').hidden=true;await configRead();}));
+    $('new-trial').addEventListener('click',()=>action(async()=>{state=null;caption=null;metrics={};startupInfo=null;phase='ready';status('');$('delete-confirm').hidden=true;await configRead();}));
     $('delete').addEventListener('click',()=>{$('delete-confirm').hidden=false;});$('delete-no').addEventListener('click',()=>{$('delete-confirm').hidden=true;});
-    $('delete-yes').addEventListener('click',()=>action(async()=>{await api('/api/delete',{trial:state.id});state=null;caption=null;metrics={};$('delete-confirm').hidden=true;status(t('deleted'));await configRead();}));
-    $('export').addEventListener('click',()=>action(async()=>{const data=await api('/api/report?trial='+encodeURIComponent(state.id)),blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='primer-author-voice-'+state.id.slice(0,8)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
+    $('delete-yes').addEventListener('click',()=>action(async()=>{await api('/api/delete',{trial:state.id});state=null;caption=null;metrics={};startupInfo=null;$('delete-confirm').hidden=true;status(t('deleted'));await configRead();}));
+    $('export').addEventListener('click',()=>action(async()=>{const data=await api('/api/report?trial='+encodeURIComponent(state.id));if(startupInfo)data.client_startup=startupInfo;const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='primer-author-voice-'+state.id.slice(0,8)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
     document.addEventListener('visibilitychange',()=>{if(document.hidden)runtime.stop('page_hidden');});root.addEventListener('pagehide',()=>runtime.stop('page_left'));
     paint();if(!key){status(t('missing_key'),true);return;}configRead().then(()=>{if(!config.available)status(t('unavailable'));}).catch(error=>status(t(error.message),true));
   }
