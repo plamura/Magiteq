@@ -16,7 +16,7 @@ from compare import Handler as GuardedHandler
 from compare_core import CompareError
 from compare_provider import ProviderError, _decode_json
 
-VERSION = 'Primer Author Voice v1.1 (2026-09-27)'
+VERSION = 'Primer Author Voice v1.2 (2026-09-27)'
 ROOT = Path(__file__).resolve().parent
 STATIC = {'/': ('author_voice.html', 'text/html; charset=utf-8'),
           '/author_voice.js': ('author_voice.js', 'text/javascript; charset=utf-8'),

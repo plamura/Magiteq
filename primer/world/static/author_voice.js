@@ -1,9 +1,12 @@
 'use strict';
 (function(root){
   const START_PHASES=['microphone_permission','audio_starting','voice_preparing','service_connecting','transport_connecting'];
+  // Native browser timers require the Window receiver. Copying them into a plain
+  // object and invoking them as methods can throw TypeError: Illegal invocation.
+  const browserTimers={setTimeout:(fn,ms)=>root.setTimeout(fn,ms),clearTimeout:id=>root.clearTimeout(id)};
   // The author owns every spoken word. This client only transcribes and plays PCM.
   class PCMPlayer {
-    constructor(context, callbacks={}, timers={setTimeout,clearTimeout}, now=()=>performance.now()) {
+    constructor(context, callbacks={}, timers=browserTimers, now=()=>performance.now()) {
       this.context=context;this.callbacks=callbacks;this.timers=timers;this.now=now;
       this.nodes=new Set();this.next=0;this.ended=false;this.startedAt=null;this.firstTimer=null;this.duration=0;this.gaps=0;this.sequence=0;this.generation=0;this.closed=false;this.leftover='';
     }
@@ -35,7 +38,7 @@
 
   class VoiceRuntime {
     constructor(deps) {
-      this.d=deps;this.now=deps.now||(()=>performance.now());this.timers=deps.timers||{setTimeout,clearTimeout};
+      this.d=deps;this.now=deps.now||(()=>performance.now());this.timers=deps.timers||browserTimers;
       this.epoch=0;this.revision=0;this.session=null;this.starting=false;this.active=false;this.muted=false;this.noisy=false;this.holding=false;
       this.serial=Promise.resolve();this.records=new Map();this.pending=new Map();this.order=[];this.seen=new Set();this.buffer=[];this.bufferBytes=0;this.aborters=new Set();this.timerIds=new Set();this.nextCursor=0;
     }
@@ -50,10 +53,10 @@
       this.emit('phase',stage);this.emit('startup',this.diagnostics());
     }
     diagnostics(){
-      return {stage:this.startStage||'idle',steps:(this.startTrace||[]).slice(),
+      return {stage:this.startStage||'idle',elapsed_ms:Math.max(0,Math.round(this.now()-(this.startBegan??this.now()))),steps:(this.startTrace||[]).slice(),
         audio_state:this.context?.state||'closed',microphone_acquired:!!this.stream,
         peer_state:this.pc?.connectionState||'closed',channel_state:this.dc?.readyState||'closed',
-        error:this.startError||null};
+        error:this.startError||null,exception_name:this.startException||null,code_location:this.startLocation||null};
     }
     wake(){for(const check of this.readyChecks||[])check();}
     bounded(promise,ms,code){
@@ -82,7 +85,7 @@
     async start(trial,consent) {
       if(this.active||this.starting)return;
       const epoch=++this.epoch;this.starting=true;this.trial=trial;this.startId=this.d.uuid();this.revision=0;this.records.clear();this.pending.clear();this.order=[];this.seen.clear();this.buffer=[];this.bufferBytes=0;this.unsent=[];this.nextCursor=0;this.activeTurn=null;this.awaiting=null;this.speaking=false;this.inputItem=null;this.muted=false;this.holding=false;
-      this.startBegan=this.now();this.startTrace=[];this.startError=null;this.readyChecks=new Set();this.startAbort=new AbortController();
+      this.startBegan=this.now();this.startTrace=[];this.startError=null;this.startException=null;this.startLocation=null;this.readyChecks=new Set();this.startAbort=new AbortController();
       this.startup('microphone_permission');
       try{
         const context=this.d.audioContext();this.context=context;context.onstatechange=()=>{this.wake();this.emit('startup',this.diagnostics());};this.resumeAudio();
@@ -128,7 +131,11 @@
         this.poll(epoch);this.tick(epoch);
       }catch(error){if(this.valid(epoch)){
         const names={NotAllowedError:'microphone_denied',NotFoundError:'microphone_missing',NotReadableError:'microphone_busy',SecurityError:'microphone_denied'};
-        this.startError=names[error.name]||(Object.hasOwn(words.it,error.message)?error.message:'connection_failed');
+        const allowed=['Error','TypeError','ReferenceError','AbortError','InvalidStateError','NotAllowedError','NotFoundError','NotReadableError','OverconstrainedError','SecurityError','NotSupportedError','OperationError'];
+        this.startException=allowed.includes(error?.name)?error.name:'UnknownError';
+        const source=typeof error?.stack==='string'?error.stack.match(/author_voice\.js:(\d{1,6}):(\d{1,6})\b/):null;
+        this.startLocation=source?{line:Number(source[1]),column:Number(source[2])}:null;
+        this.startError=names[error?.name]||(Object.hasOwn(words.it,error?.message)?error.message:'connection_failed');
         this.lastStartup=this.diagnostics();this.emit('startup',this.lastStartup);this.stop(this.startError);
       }}
     }

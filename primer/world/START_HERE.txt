@@ -1,8 +1,8 @@
-PRIMER AUTHOR VOICE V1.1 — 2026-09-27
+PRIMER AUTHOR VOICE V1.2 — 2026-09-27
 
 ITALIANO
 1. Ferma il programma precedente con Ctrl+C nel suo terminale.
-2. Estrai questo ZIP nella nuova cartella primer-author-voice-v1.1.
+2. Estrai questo ZIP nella nuova cartella primer-author-voice-v1.2.
    Per conservare le prove, copia la cartella author-voice-data del programma
    precedente dentro questa nuova cartella, prima di avviare il programma.
 3. Apri un terminale in quella cartella ed esegui:
@@ -50,7 +50,7 @@ Per chiudere il programma: Ctrl+C. Mantieni privato il collegamento locale compl
 Non inserire la chiave nel browser, in chat o in un file da condividere.
 
 ENGLISH
-1. Stop the older program with Ctrl+C. Extract this ZIP to primer-author-voice-v1.1.
+1. Stop the older program with Ctrl+C. Extract this ZIP to primer-author-voice-v1.2.
    To keep saved trials, copy author-voice-data from the old program folder into
    this new folder before launching.
 2. Open a terminal inside that folder and run:

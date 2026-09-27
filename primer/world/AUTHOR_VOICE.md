@@ -26,7 +26,7 @@ remove the author's reasoning time or the time needed to finish its first line.
 ## Run
 
 Use Python 3.10 or later and its standard library. Stop the previous program,
-extract `primer-author-voice-v1.1.zip` into its separate folder, and run:
+extract `primer-author-voice-v1.2.zip` into its separate folder, and run:
 
 ```sh
 python3 author_voice.py --port 0 --state-dir ./author-voice-data
@@ -56,9 +56,32 @@ fictional name, not the visitor's private conversation with the Mago. Lumi's fir
 visit belongs to the same encounter. **A new encounter** starts a later visit and
 keeps prior history and learned state. A spoken yes alone does not click the button.
 
-Saved trials can be resumed from the same data folder. When upgrading from v1, copy
+Saved trials can be resumed from the same data folder. When upgrading from v1/v1.1, copy
 `author-voice-data` from the previous program folder into the new one. Old Realtime
 profiles and A/B reports are not imported. Use one running program per data folder.
+
+## Browser timer correction in v1.2
+
+The v1.1 report stopped at `microphone_permission`, with running audio, no acquired
+microphone and a generic `connection_failed`. The default timer adapter copied
+native `setTimeout`/`clearTimeout` into a plain object, then invoked them as that
+object's methods. Browser operations require the appropriate receiver: this can
+throw `TypeError` before the microphone result is assigned. See the
+[Web IDL operation receiver rules](https://webidl.spec.whatwg.org/#es-operations).
+
+A strict-receiver simulation reproduced that exact diagnostic without contacting
+the provider. Both the voice runtime and PCM player's default timers now call the
+functions through the browser global. The UI regression harness enforces this
+receiver rule; a separate test exercises default PCM scheduling and cancellation.
+Injected fake clocks previously accepted the incorrect call, hiding the defect.
+This is a reproduced code defect, not confirmation from a live browser on the
+tester's computer; a live microphone retest is still required.
+
+Diagnostics now include an allowlisted `exception_name` and, when available, the
+line and column in `author_voice.js`. Raw exception messages, URLs and stacks are
+not exported. Top-level `elapsed_ms` is elapsed time when the snapshot was taken;
+each `steps[].elapsed_ms` is the time of entry to that stage, not its duration.
+This update does not change character state, prompts, provider models or data format.
 
 ## Startup recovery in v1.1
 
@@ -85,7 +108,7 @@ Once the page says **Ti ascolta / Listening to you**, say hello. The noisy-room
 mode instead asks you to hold the speaking button.
 
 After a failure, open **Diagnostica dell’avvio / Startup diagnostics**. It contains
-stage durations, audio/microphone/connection states and a bounded error code, with
+stage-entry times, audio/microphone/connection states and a bounded error code, with
 no audio, transcripts, credentials, SDP, IP addresses or device names. Copy this
 small diagnostic if troubleshooting is needed. It is also added as `client_startup`
 to a report downloaded in the same page session. It is cleared when switching
@@ -220,12 +243,14 @@ node check_story.cjs
 node check_ui.cjs
 ```
 
-The complete v1.1 suite passed 164 Python tests and all six JavaScript check scripts.
+The complete v1.2 suite passed 164 Python tests and all six JavaScript check scripts.
 The v1.1 startup regressions additionally cover pending/rejected audio resume,
 explicit audio activation, ignored/denied/missing/busy microphone access, delayed
 channel opening (including before the remote-description promise resolves), early
 provider errors, bounded service/transport waits, late grants/answers, Stop, and
-profile-scoped diagnostic display. The Node harness fails explicitly on an
+profile-scoped diagnostic display. Version 1.2 additionally tests strict browser
+timer receivers in the UI and PCM player, plus exception diagnostic redaction.
+The Node harness fails explicitly on an
 unresolved check rather than letting an unfinished mock await exit successfully.
 
 These checks cover first-line release before the JSON tail, malformed/refused/

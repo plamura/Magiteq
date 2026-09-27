@@ -38,6 +38,10 @@ const pcm=seconds=>Buffer.alloc(Math.round(seconds*24000)*2).toString('base64');
 
 function uiHarness({hasKey=true,audioSuspended=false}={}){
   const nodes={},all=[],calls=[],handlers={},windowHandlers={},timers=clock(),audioContexts=[];let trial=null,startCalls=0;
+  let browserGlobal;
+  // Web IDL accepts a bare call or Window receiver, not an arbitrary clock object.
+  function nativeSetTimeout(fn,ms){if(this!==undefined&&this!==browserGlobal)throw new TypeError('Illegal invocation');return timers.setTimeout(fn,ms);}
+  function nativeClearTimeout(id){if(this!==undefined&&this!==browserGlobal)throw new TypeError('Illegal invocation');return timers.clearTimeout(id);}
   class Element{
     constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attrs={};this.handlers={};this.text='';this.value='';this.hidden=false;this.disabled=false;this.checked=false;all.push(this);}
     set id(value){this._id=value;nodes[value]=this;}get id(){return this._id;}
@@ -66,14 +70,25 @@ function uiHarness({hasKey=true,audioSuspended=false}={}){
     throw new Error('Unexpected UI route '+path);
   };
   const mic={enabled:true,stopped:false,stop(){this.stopped=true;}},peer={addTrack(){},createDataChannel(){return {close(){}};},createOffer:async()=>({sdp:'offer'}),async setLocalDescription(value){this.localDescription=value;},close(){}};
-  const context={console,document,location:{hash:hasKey?'#key=local-capability':''},URLSearchParams,URL,Blob,AbortController,crypto:{randomUUID:()=> 'request'},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[mic],getAudioTracks:()=>[mic]})}},AudioContext:function(){const audio=contextFor(timers);if(audioSuspended){audio.state='suspended';audio.resume=()=>new Promise(()=>{});}audioContexts.push(audio);return audio;},RTCPeerConnection:function(){return peer;},fetch,performance:{now:timers.now},setTimeout:timers.setTimeout,clearTimeout:timers.clearTimeout,atob,addEventListener(type,fn){windowHandlers[type]=fn;}};
-  vm.createContext(context);vm.runInContext(source,context);
+  const context={console,document,location:{hash:hasKey?'#key=local-capability':''},URLSearchParams,URL,Blob,AbortController,crypto:{randomUUID:()=> 'request'},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[mic],getAudioTracks:()=>[mic]})}},AudioContext:function(){const audio=contextFor(timers);if(audioSuspended){audio.state='suspended';audio.resume=()=>new Promise(()=>{});}audioContexts.push(audio);return audio;},RTCPeerConnection:function(){return peer;},fetch,performance:{now:timers.now},setTimeout:nativeSetTimeout,clearTimeout:nativeClearTimeout,atob,addEventListener(type,fn){windowHandlers[type]=fn;}};
+  vm.createContext(context);browserGlobal=vm.runInContext('globalThis',context);vm.runInContext(source,context);
   return {nodes,calls,document,handlers,windowHandlers,mic,audioContexts,get starts(){return startCalls;},get trial(){return trial;},async event(id,type='click',event={}){await nodes[id].emit(type,event);await flush();}};
 }
 
 // An unresolved mock promise must fail the check, not let Node exit successfully.
 const watchdog=setTimeout(()=>{console.error('FAIL: author-voice check stalled at an unresolved operation');process.exitCode=1;},10000);
 (async()=>{
+  // Exercise the PCM default timer adapter too: production uses Window methods,
+  // whereas injected fake clocks and Node timers allow a plain-object receiver.
+  const nativeClock=clock();let nativeGlobal;
+  const nativeScope={module:{exports:{}},atob,performance:{now:nativeClock.now},
+    setTimeout(fn,ms){if(this!==undefined&&this!==nativeGlobal)throw new TypeError('Illegal invocation');return nativeClock.setTimeout(fn,ms);},
+    clearTimeout(id){if(this!==undefined&&this!==nativeGlobal)throw new TypeError('Illegal invocation');return nativeClock.clearTimeout(id);}};
+  vm.createContext(nativeScope);nativeGlobal=vm.runInContext('globalThis',nativeScope);vm.runInContext(source,nativeScope,{filename:'author_voice.js'});
+  const NativePCM=nativeScope.module.exports.PCMPlayer;let firstPlayback=0,completedPlayback=0;
+  const playback=new NativePCM(contextFor(nativeClock),{first:()=>firstPlayback++,complete:()=>completedPlayback++});playback.push(pcm(.1),0);playback.finish();nativeClock.advance(200);assert.equal(firstPlayback,1);assert.equal(completedPlayback,1);
+  const cancelledPlayback=new NativePCM(contextFor(nativeClock),{first:()=>firstPlayback++});cancelledPlayback.push(pcm(.1),0);cancelledPlayback.cancel();nativeClock.advance(200);assert.equal(firstPlayback,1,'Cancellation clears the native first-playback timer');
+
   // A blocked or rejected playback resume must not hide the permission request.
   for(const rejection of [false,true]){
     const audio=harness({audioSuspended:true,resume:()=>rejection?Promise.reject(new Error('gesture_required')):new Promise(()=>{})});
@@ -89,6 +104,9 @@ const watchdog=setTimeout(()=>{console.error('FAIL: author-voice check stalled a
   for(const [name,code] of [['NotAllowedError','microphone_denied'],['NotFoundError','microphone_missing'],['NotReadableError','microphone_busy']]){
     const denied=harness({mediaError:Object.assign(new Error('browser detail'),{name})});await denied.start();assert.equal(denied.runtime.lastStartup.error,code);assert.equal(denied.starts.length,0);assert(denied.contexts[0].closed);
   }
+  const privateError={name:'TypeError',message:'SYNTHETIC_PRIVATE_DETAIL',stack:'TypeError: SYNTHETIC_PRIVATE_DETAIL\n at http://127.0.0.1:9000/author_voice.js:93:27\nSYNTHETIC_PRIVATE_DETAIL'};
+  const diagnostic=harness({mediaError:privateError});await diagnostic.start();assert.equal(diagnostic.runtime.lastStartup.exception_name,'TypeError');assert.deepEqual(diagnostic.runtime.lastStartup.code_location,{line:93,column:27});assert.equal(diagnostic.runtime.lastStartup.elapsed_ms,0);assert(!JSON.stringify(diagnostic.runtime.lastStartup).includes('SYNTHETIC_PRIVATE_DETAIL'));assert(!JSON.stringify(diagnostic.runtime.lastStartup).includes('127.0.0.1'));
+  const unknownError=harness({mediaError:{name:'SYNTHETIC_PRIVATE_DETAIL',message:'SYNTHETIC_PRIVATE_DETAIL'}});await unknownError.start();assert.equal(unknownError.runtime.lastStartup.exception_name,'UnknownError');assert(!JSON.stringify(unknownError.runtime.lastStartup).includes('SYNTHETIC_PRIVATE_DETAIL'));
 
   // An SDP response alone must never announce listening or enable the track.
   const opening=harness({holdChannel:true});const startingOpening=opening.start();await flush();assert.equal(opening.runtime.startStage,'transport_connecting');assert.equal(opening.runtime.active,false);assert.equal(opening.tracks[0].enabled,false);assert.equal(opening.polls.length,0);opening.peers[0].dc.open();await startingOpening;assert(opening.runtime.active);assert.equal(opening.tracks[0].enabled,true);await opening.runtime.stop();
@@ -163,5 +181,5 @@ const watchdog=setTimeout(()=>{console.error('FAIL: author-voice check stalled a
   for(const [,key] of html.matchAll(/data-i18n="([^"]+)"/g))assert(words.it[key]&&words.en[key]);
   assert(!source.includes('.innerHTML'));assert(!source.includes('localStorage'));assert(!source.includes('response.create'));
   clearTimeout(watchdog);
-  console.log('PASS: author-voice mocked startup stages, blocked audio recovery, microphone permission/errors, channel readiness, bounded waits, early provider errors, cancellation/late cleanup, consent, IT/EN, ordered transcription, queued utterances, PCM boundaries, playback acknowledgements, barge-in, microphone modes, tab cleanup and protected local capability. No live provider, browser or audio device tested.');
+  console.log('PASS: author-voice strict browser timer receivers, sanitized exception diagnostics, startup stages, blocked audio recovery, microphone permission/errors, channel readiness, bounded waits, early provider errors, cancellation/late cleanup, consent, IT/EN, ordered transcription, queued utterances, PCM boundaries, playback acknowledgements, barge-in, microphone modes, tab cleanup and protected local capability. No live provider, browser or audio device tested.');
 })().catch(error=>{clearTimeout(watchdog);console.error(error);process.exitCode=1;});
