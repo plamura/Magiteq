@@ -1,96 +1,104 @@
-PRIMER AUTHOR VOICE V1.2 — 2026-09-27
+PRIMER AUTHOR REALTIME V2 — 2026-09-28
 
 ITALIANO
-1. Ferma il programma precedente con Ctrl+C nel suo terminale.
-2. Estrai questo ZIP nella nuova cartella primer-author-voice-v1.2.
-   Per conservare le prove, copia la cartella author-voice-data del programma
-   precedente dentro questa nuova cartella, prima di avviare il programma.
-3. Apri un terminale in quella cartella ed esegui:
+1. Ferma il programma precedente con Ctrl+C.
+2. Estrai questo ZIP nella nuova cartella primer-author-realtime-v2.
+   Per conservare le prove v1/v1.1/v1.2, copia la cartella author-voice-data del
+   programma precedente dentro questa nuova cartella. Tieni anche la vecchia copia.
+3. Apri un terminale nella nuova cartella ed esegui:
        python3 author_voice.py --port 0 --state-dir ./author-voice-data
 4. Inserisci la chiave API nel terminale. I caratteri restano nascosti.
    Se OPENAI_API_KEY è già impostata, il programma non la richiede.
 5. Nel browser seleziona le tre conferme per la simulazione ADULTA.
-   Se hai copiato i dati, scegli la prova salvata e premi «Riprendi».
-   Per una nuova prova, scegli un nome inventato, età 7–11, genere e voce di Lumi, poi
-   premi «Prepara l’incontro». Non usare dati di bambini reali.
-6. Premi «Inizia a parlare» e consenti il microfono nel browser.
-   Se compare «Attiva l’audio», premilo. Aspetta «Ti ascolta», poi di’ ciao al Mago.
-   L’autore scrive le battute; la voce le pronuncia senza riscriverle.
-7. Dopo aver accettato l’invito del Mago, premi «Termina», poi
-   «Visita Lumi». Premi di nuovo «Inizia a parlare» e saluta Lumi.
-   Il passaggio usa questo pulsante: dire sì da solo non cambia la scena.
-8. Prova a interrompere una risposta parlando. Se c’è rumore,
-   seleziona «tengo premuto per parlare» e usa il pulsante dedicato.
-9. Termina e scegli «Un nuovo incontro». Saluta Lumi e verifica
-   quali dettagli ricorda spontaneamente, senza suggerirli.
-10. Premi «Scarica il resoconto JSON» e mandamelo per valutare i tempi.
-    Il file contiene anche il dialogo e le memorie: controllalo prima di condividerlo.
+   Scegli una prova salvata e «Riprendi», oppure scegli nome inventato, età 7–11,
+   genere e voce di Lumi, poi premi «Prepara l’incontro».
+6. Premi «Inizia a parlare» e consenti il microfono. Se compare «Attiva l’audio»,
+   premilo. Aspetta «Ti ascolta», poi saluta il Mago.
+7. Dopo aver accettato l’invito, premi «Termina», poi «Visita Lumi», poi
+   «Inizia a parlare». Dire sì da solo non cambia la scena.
+8. Prova a interrompere parlando. Se c’è rumore, usa «tengo premuto per parlare».
+9. Termina e scegli «Un nuovo incontro» per verificare la continuità di Lumi.
+10. Scarica il resoconto JSON: contiene dialogo, memorie e tempi.
+    Controllalo prima di condividerlo.
 
-I tempi «Pausa rilevata → voce» partono dall’arrivo dell’evento di fine parlato,
-DOPO i 700 ms di silenzio attesi dal rilevatore e il tragitto di rete.
-Non misurano tutto il tempo percepito. L’autore resta GPT-5.4 con ragionamento
-medio, come nella prova preferita: non sappiamo ancora se il ritmo sarà naturale.
-La voce può iniziare prima che siano completati gli aggiornamenti delle memorie.
+La voce torna a gpt-realtime-2.1, senza TTS. L’autore centrale continua a scrivere
+le battute e proporre memorie. Il Mago riceve una direzione più attenta e partecipe.
+Se la voce cambia le parole, la frase effettiva viene conservata, ma le relative
+modifiche di memoria vengono scartate. Le prove precedenti restano leggibili.
 
-Una prova conserva fino a 40 richieste dell’autore, comprese quelle interrotte
-oppure fallite; ogni sessione vocale dura al massimo 5 minuti nell’interfaccia.
-Massimo 4 avvii di connessione per ora in questa cartella dati, anche se falliscono.
-Questi limiti NON sono un tetto di spesa in euro. L’API si paga separatamente da Plus.
+L’autore ora usa ragionamento «low» per la prova di latenza. Per confrontarlo con
+l’impostazione precedente, ferma il programma e riavvia con:
+       python3 author_voice.py --port 0 --state-dir ./author-voice-data --author-effort medium
+Usa due prove nuove con lo stesso profilo inventato per confrontare l’inizio.
+Non abbiamo ancora misurato miglioramenti di latenza o qualità vocale dal vivo.
 
-Per riprendere: usa la stessa cartella author-voice-data e scegli «Riprendi».
-Se l’avvio fallisce, apri «Diagnostica dell’avvio» e copia qui il suo testo.
-Contiene solo stati, tempi e un codice di errore, senza audio o trascrizioni.
-Non aggiornare la pagina prima di copiarlo: questi dettagli non sono salvati su disco.
-Per aggiornamenti futuri, copia questa cartella dati nel nuovo programma.
-I dati della vecchia voce e del confronto A/B rimangono separati: questa prova
-inizia da personaggi nuovi. Non copiare qui il JSON del confronto.
-Per leggere le prove salvate senza una chiave o chiamate API, aggiungi --no-api.
+«Pausa rilevata → voce» esclude i precedenti 700 ms di silenzio del rilevatore e
+il ritardo di rete. È una stima del servizio, non una misura dell’ascolto.
+La voce può iniziare mentre l’autore completa le proposte di memoria.
+
+Se l’avvio fallisce, copia «Diagnostica dell’avvio» prima di aggiornare la pagina.
+Contiene stati e tempi, senza audio o trascrizioni.
+Per leggere le prove senza chiave o chiamate API, aggiungi --no-api.
 Per identificare la versione: python3 author_voice.py --version
-Per chiudere il programma: Ctrl+C. Mantieni privato il collegamento locale completo.
-Non inserire la chiave nel browser, in chat o in un file da condividere.
+Per chiudere: Ctrl+C. Usa una sola copia del programma per cartella dati.
 
 ENGLISH
-1. Stop the older program with Ctrl+C. Extract this ZIP to primer-author-voice-v1.2.
-   To keep saved trials, copy author-voice-data from the old program folder into
-   this new folder before launching.
-2. Open a terminal inside that folder and run:
+1. Stop the previous program with Ctrl+C. Extract this ZIP to primer-author-realtime-v2.
+   To keep v1/v1.1/v1.2 trials, copy author-voice-data from the old program into
+   the new folder before starting. Keep the old copy as a backup.
+2. Open a terminal inside the new folder and run:
        python3 author_voice.py --port 0 --state-dir ./author-voice-data
-3. Enter your API key at the hidden terminal prompt (unless OPENAI_API_KEY is set).
-4. In the browser, confirm this is an ADULT fictional rehearsal. If you copied data,
-   select a saved trial and press Resume. For a new trial, choose an invented
-   name, age 7–11, gender and Lumi voice, then press Prepare the encounter.
-5. Press Start talking and allow the microphone. Press Enable audio if it appears.
-   Wait for Listening to you, then say hello to the Wizard.
-6. After agreeing to meet Lumi, End conversation, press Visit Lumi, then Start talking
-   again. A spoken yes alone does not change the scene.
-7. Try interrupting a reply. In a noisy room, use the hold-to-speak option.
-8. End, choose A new encounter, then greet Lumi without prompting her memories.
-9. Download the JSON report so we can inspect the timings and continuity together.
-   It contains dialogue and memories as well as metrics; review before sharing.
+3. Enter your API key at the hidden prompt (unless OPENAI_API_KEY is already set).
+4. Confirm the three ADULT fictional-rehearsal boxes. Resume a saved trial, or
+   choose an invented name, age 7–11, gender and Lumi voice, then Prepare the encounter.
+5. Start talking, allow the microphone, and press Enable audio if shown.
+   Wait for Listening to you, then greet the Wizard.
+6. After accepting the invitation, End conversation, Visit Lumi, then Start talking.
+   A spoken yes alone does not change the scene.
+7. Try an interruption. In a noisy room, use hold-to-speak.
+8. End and choose A new encounter to test Lumi’s continuity.
+9. Download the JSON report. It includes dialogue and memories; review before sharing.
 
-Detected pause → voice starts when the browser receives the VAD speech-stop event.
-It EXCLUDES the preceding 700 ms silence wait and network transit, so it is not the
-entire perceived delay. The author remains GPT-5.4/medium, as in the winning text trial.
-Speech can start before memory bookkeeping ends. Real voice latency is still to be tested.
+Native gpt-realtime-2.1 audio is restored, without TTS. The central author still
+writes dialogue and proposes memory edits. The Wizard has more attentive direction.
+If the voice changes words, its actual line is retained but that turn’s proposed
+memory edits are discarded. Previous Author Voice trials remain readable.
 
-Limits: 40 author attempts per trial, including failed/interrupted requests; 5-minute
-browser sessions; 4 connection starts/hour per data folder, including failed starts.
+Author reasoning defaults to low for the latency experiment. To compare with
+the previous reasoning setting, stop and restart with:
+       python3 author_voice.py --port 0 --state-dir ./author-voice-data --author-effort medium
+Use fresh fictional trials with the same profile for a useful opening comparison.
+No live improvement in latency or voice quality has yet been measured here.
+
+Detected pause → voice excludes the preceding 700 ms VAD silence wait and network
+transit. It estimates playback from service events, not actual listening.
+Speech can start before the author finishes its private memory proposals.
+
+If startup fails, copy Startup diagnostics before reloading.
+Add --no-api to inspect saved trials without a key or paid calls.
+Check the build: python3 author_voice.py --version
+Stop: Ctrl+C. Use one running copy per data folder.
+
+LIMITS / LIMITI
+40 author attempts per trial, including failures/interruptions; five-minute
+sessions; four connection starts/hour per data folder, including failed starts.
 These are not a euro spending cap. API usage is separate from ChatGPT Plus.
-Use the same author-voice-data folder and Resume to continue. For a future upgrade,
-copy that data folder into the new program folder. Older voice/A/B data are separate;
-this trial starts fresh. Add --no-api to inspect saved trials without paid calls.
-If startup fails, open Startup diagnostics and copy its text for troubleshooting.
-It contains states, timings and an error code, with no audio or transcripts.
-Copy it before reloading: these details are not saved to disk.
-Check the build with python3 author_voice.py --version. Stop the program with Ctrl+C.
-Use one running copy per data folder. Keep the complete local browser link private.
+Questi limiti non sono un tetto di spesa in euro. L’API si paga separatamente da Plus.
 
-Read AUTHOR_VOICE.md for the experiment, memory rules, costs and verification limits.
-Python 3.10+ with its standard library is sufficient; no packages need installing.
-This local rehearsal opens on the computer running Python. It is not an Android release.
+Keep the complete local browser link private. Enter the API key only in the terminal.
+Mantieni privato il collegamento locale completo. Inserisci la chiave solo nel terminale.
+Audio and context go to OpenAI; local memories and store=false do not enable ZDR.
+Audio e contesto sono inviati a OpenAI; memorie locali e store=false non attivano ZDR.
+The trial remains for an adult playing a fictional child, without real children’s data.
+La prova resta per un adulto che interpreta un bambino immaginario, senza dati reali.
+
+AUTHOR_VOICE.md explains architecture, memory rules, costs and verification.
+AUTHOR_VOICE_LISTENING.md contains example exchanges and listening questions.
+Python 3.10+ and the standard library suffice; no packages need installing.
+This local rehearsal is not an Android release.
 
 PREVIOUS EXPERIMENTS / PROVE PRECEDENTI
-Text comparison, with its own data: see AUTHOR_COMPARISON.md
+Text comparison, separate data: see AUTHOR_COMPARISON.md
     python3 compare.py --port 0 --state-dir ./author-comparison
-Original live voice: see STORY_REHEARSAL.md
+Original live voice, separate data: see STORY_REHEARSAL.md
     python3 start.py --voice --story --port 0 --state-dir ./story-rehearsal

@@ -1,49 +1,45 @@
-# Latest: Primer Author Voice v1.2 (2026-09-27)
+# Latest: Primer Author Realtime v2 (2026-09-28)
 
-The central author selected in the adult text comparison now has a separate voice
-rehearsal. GPT-5.4 with medium reasoning writes each exact spoken line and proposes
-memory edits. Streaming speech starts when that first line is complete, while the
-same author call finishes its private bookkeeping. The microphone uses a
-transcription-only connection; it cannot improvise character replies.
+Native **gpt-realtime-2.1 audio is restored**. The central author still writes
+dialogue and proposes evolving memory; Realtime performs each approved line
+over WebRTC. This launcher makes no TTS calls and has no TTS fallback.
 
-Extract `primer-author-voice-v1.2.zip`, open a terminal in its folder, and run:
+Extract `primer-author-realtime-v2.zip`, open a terminal in its folder, and run:
 
 ```sh
 python3 author_voice.py --port 0 --state-dir ./author-voice-data
 ```
 
-Version 1.2 fixes a browser timer invocation error that can fail immediately after
-audio starts, before the microphone result is recorded. A strict browser-timer
-simulation reproduced the reported v1.1 diagnostic; the corrected startup and
-playback timer calls now pass that check. Earlier fake timers had hidden the bug.
-Diagnostics now also retain an allowlisted exception name and code line/column,
-without raw messages or stack traces. Saved v1/v1.1 trials remain compatible.
+To keep Author Voice v1/v1.1/v1.2 trials, stop the old program, copy its
+`author-voice-data` folder into the new folder, then start and choose **Resume**.
+Keep the old folder as a backup. The API key is requested privately in the
+terminal unless `OPENAI_API_KEY` is set.
 
-Version 1.1 fixed a startup path where blocked audio playback could prevent the
-microphone permission request. It shows each connection stage, offers **Enable
-audio** when needed, and waits for an open voice channel before announcing that it
-is listening. Every startup wait has a timeout and a specific message. To keep
-existing trials, stop the old program and copy its `author-voice-data` folder into
-the new program folder before launching, then choose **Resume**.
+The author now defaults to GPT-5.4/**low** reasoning for a latency experiment;
+add `--author-effort medium` to compare with its earlier reasoning setting.
+The transcriber defaults to `gpt-4o-transcribe`; the performer uses
+`gpt-realtime-2.1`/minimal. Settings are reported explicitly.
 
-Read **START_HERE.txt** for the short bilingual guide, then
-[AUTHOR_VOICE.md](AUTHOR_VOICE.md) for the trial, timing definitions and limits.
-Use `python3 author_voice.py --version` to identify this build. Add `--no-api`
-to inspect the interface and saved trials without a key or paid calls.
-This remains an adult playing a fictional child aged 7–11. Author Voice v1 data
-can be resumed; the older voice and A/B programs and their data are separate.
+The Mago receives stronger direction to notice the particular visitor, contribute
+humor and ideas, and find an earned reason to introduce Lumi. Lumi's direction
+asks for age-appropriate directness and depth. Souls and learned state are preserved.
 
-Every accepted final participant transcript is saved before generation. Character
-edits commit only after complete playback and full validation. Interrupted lines
-are excluded from completed dialogue history; raw received participant turns remain
-available to the author, including at the next visit. The exported report distinguishes
-line readiness, speech, memory completion and interruptions.
+Memory commits require a validated author response, completed native output and
+matching spoken words. Actual completed speech is retained separately from the
+author's proposal. Interrupted replies cannot become completed history.
+Startup readiness, native cancellation, resumed-session isolation and browser
+timer handling have synthetic regressions.
 
-No live API, microphone, browser rendering or listening test has been performed in
-this development environment. Synthetic checks cover blocked/rejected audio,
-microphone permission delays, browser timer receivers, voice-channel readiness, startup timeouts and late
-cancellation, alongside the existing audio and memory checks. The next adult
-rehearsal establishes actual latency and voice quality.
+Read [START_HERE.txt](START_HERE.txt) for the bilingual guide,
+[AUTHOR_VOICE.md](AUTHOR_VOICE.md) for technical behavior and limits, and
+[AUTHOR_VOICE_LISTENING.md](AUTHOR_VOICE_LISTENING.md) for illustrative exchanges.
+`--version` identifies this build; `--no-api` inspects saved trials offline.
+
+This remains an adult playing a fictional child aged 7–11. Existing older
+`start.py` voice and A/B programs remain separate. No live API, physical audio
+or rendered browser test was possible here; listening must establish voice
+quality, literary quality and real latency. The central author's waiting time
+remains part of each reply. Usage limits are not a euro spending cap.
 
 # Latest: Primer Author Comparison v1.2 (2026-09-25)
 

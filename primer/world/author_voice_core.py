@@ -5,7 +5,6 @@ generation. A character's proposed edits commit only after complete playback AND
 validation of the author's complete response. Interrupted text is never supplied
 as a completed assistant turn. The original voice and comparison stores are separate.
 """
-import base64
 import copy
 import hashlib
 import json
@@ -17,9 +16,11 @@ import secrets
 import tempfile
 import threading
 import time
+import unicodedata
 
 from author import AUTHOR_INSTRUCTIONS, AUTHOR_SCHEMA
 from author_voice_provider import VoiceProvider
+from author_voice_direction import VOICE_DIRECTION
 from compare_core import CompareError, ID, _merge, _require, apply_patch
 from compare_provider import ProviderError, _decode_json
 from founding_cast import FOUNDING_REVISION, founding
@@ -32,11 +33,14 @@ VOICE_INSTRUCTIONS = AUTHOR_INSTRUCTIONS + """
 
 VOICE REHEARSAL — this delivery contract replaces the text trial's acceptance rule.
 Write the same restrained, particular dialogue as in the text rehearsal. The first
-JSON property, line, is sent directly to speech synthesis as soon as its entire
-string is available. The voice does not invent or rewrite your words. There is no
-need for filler while you think. Usually one or two short sentences are enough.
+JSON property, line, is sent to the Realtime performer as soon as its entire string
+is available. The performer is instructed to speak exactly that line. It can still
+depart from the script: the application records its final speech transcript and
+discards your proposed edits if the spoken words differ. There is no need for
+filler while you think. Usually one or two short sentences are enough.
 Your remaining properties are private proposals, never spoken. The application
-commits them only after complete audio playback AND full validation; it never
+commits them only after reported complete audio playback, a matching speech
+transcript, AND full validation of the author's response; it never
 infers that the listener understood, agreed, or even heard the loudspeaker.
 
 History contains only this actor's received participant transcripts and completed
@@ -56,7 +60,7 @@ interrupted memory update. Consolidate facts into stable, revisable entries; kee
 a volunteered name and still-relevant project details when the topic changes.
 Do not treat the operator's profile nickname as a name already learned. The
 application-owned introduction is the only automatic transfer between characters.
-"""
+""" + VOICE_DIRECTION
 
 
 def _metric(value):
@@ -70,13 +74,36 @@ def _code(error):
     return code if re.fullmatch(r'[a-z0-9_]{1,80}', code) else 'generation_failed'
 
 
+def _speech_key(text):
+    """Ignore casing/sentence punctuation, retaining word and numeric meaning.
+
+    Be conservative: different number spellings may reject a proposal, but a
+    lost minus sign, decimal separator or word boundary must never approve it.
+    """
+    normalized = unicodedata.normalize('NFKC', text).casefold().replace('−', '-')
+    return tuple(re.findall(r'\d+(?:[.,]\d+)*|[^\W_]+|[+\-*/=<>%€$£^]', normalized))
+
+
+def _completed_text(turn):
+    # Pre-Realtime stores contain only the exact TTS input. New completed turns
+    # must use the browser-reported final speech transcript, never the proposal.
+    return turn.get('performed_line', '') if turn.get('speech_backend') == 'realtime' else turn['line']
+
+
 class AuthorVoice:
-    def __init__(self, directory, key='', provider=None):
+    def __init__(self, directory, key='', provider=None, *, author_effort='low',
+                 transcription_model='gpt-4o-transcribe'):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.provider = provider or VoiceProvider(key)
+        self.provider = provider or VoiceProvider(key, author_effort=author_effort,
+                                                 transcription_model=transcription_model)
         self.available = bool(key) or provider is not None
         self.model = getattr(self.provider, 'model', 'gpt-5.4')
+        self.author_effort = getattr(self.provider, 'author_effort', author_effort)
+        self.transcription_model = getattr(self.provider, 'transcription_model', transcription_model)
+        self.realtime_model = getattr(self.provider, 'realtime_model', 'gpt-realtime-2.1')
+        self.realtime_effort = getattr(self.provider, 'realtime_effort', 'minimal')
+        self.speech_backend = 'realtime'
         self.lock = threading.RLock()
         self.changed = threading.Condition(self.lock)
         self.slots = threading.BoundedSemaphore(2)
@@ -109,6 +136,10 @@ class AuthorVoice:
                 _require(trial['profile']['mode'] == 'adult_rehearsal')
                 _require(set(trial['actors']) == {'lumi', 'wizard'})
                 for turn in trial['turns']:
+                    if turn.get('speech_backend') == 'realtime' and turn['delivery'] == 'completed':
+                        _require(isinstance(turn.get('performed_line'), str)
+                                 and 0 < len(turn['performed_line'].strip()) <= 2000)
+                        _require(type(turn.get('speech_match')) is bool)
                     if turn['delivery'] == 'pending':
                         turn['delivery'] = 'unknown_after_restart'
                     if turn['memory_status'] == 'pending':
@@ -171,7 +202,10 @@ class AuthorVoice:
         profile = {k: body[k] for k in ('language', 'age', 'gender', 'voice')}
         profile.update(nickname=name, mode='adult_rehearsal')
         trial = dict(format='author_voice_1', id=secrets.token_hex(16), profile=profile,
-                     model=self.model, reasoning='medium', founding_revision=FOUNDING_REVISION,
+                     model=self.model, reasoning=self.author_effort, author_effort=self.author_effort,
+                     speech_backend=self.speech_backend, realtime_model=self.realtime_model,
+                     realtime_effort=self.realtime_effort,
+                     transcription_model=self.transcription_model, founding_revision=FOUNDING_REVISION,
                      actor='wizard', encounter=1, actors=founding(profile), author_notes=[],
                      turns=[], active_job=None, session_attempts=[], requests={},
                      created_at=time.time(), consent={'adult': True, 'fictional': True,
@@ -193,15 +227,23 @@ class AuthorVoice:
                                'actor': turn['actor'], 'delivery': 'received'})
             if turn['line']:
                 transcript.append({'id': 'a_' + turn['id'], 'turn': turn['id'], 'role': 'assistant',
-                                   'actor': turn['actor'], 'text': turn['line'],
+                                   'actor': turn['actor'], 'text': _completed_text(turn)
+                                   if turn['delivery'] == 'completed' else turn['line'],
                                    'delivery': turn['delivery']})
         latest = trial['turns'][-1] if trial['turns'] else None
         return {'id': trial['id'], 'profile': copy.deepcopy(trial['profile']),
                 'actor': trial['actor'], 'encounter': trial['encounter'],
                 'turn_count': len(trial['turns']), 'max_turns': MAX_TURNS,
                 'transcript': transcript, 'active': self._active(trial),
+                'current_settings': self.settings(),
                 'latest_metrics': copy.deepcopy(latest['metrics']) if latest else {},
                 'memory_status': latest['memory_status'] if latest else 'empty'}
+
+    def settings(self):
+        return {'author_model': self.model, 'author_effort': self.author_effort,
+                'speech_backend': self.speech_backend, 'realtime_model': self.realtime_model,
+                'realtime_effort': self.realtime_effort,
+                'transcription_model': self.transcription_model}
 
     def state(self, identifier):
         with self.lock:
@@ -212,9 +254,12 @@ class AuthorVoice:
             trial = copy.deepcopy(self._get(identifier))
             trial.pop('requests', None)
             trial.pop('active_job', None)
-            trial['experiment'] = 'central_author_streaming_voice'
+            trial['experiment'] = 'central_author_realtime_voice'
+            trial['current_settings'] = self.settings()
             trial['delivery_note'] = ('Completed playback is a browser report, not proof of listening or agreement. '
-                                      'Interrupted/unknown generated lines are excluded from author history.')
+                'Realtime completed turns preserve authored line and performed_line separately. '
+                'Author history uses performed_line; proposed edits require matching normalized spoken words. '
+                'Interrupted/unknown generated lines are excluded from author history.')
             trial['timing_note'] = ('Server times start at transcript receipt. Browser end_to_audio_ms measures '
                 'receipt of the provider speech_stopped event to estimated playback start; stt_delay_ms measures '
                 'that same event to receipt of the final transcript. Both EXCLUDE the preceding 700ms VAD '
@@ -254,13 +299,16 @@ class AuthorVoice:
             timer.start()
             session['timer'] = timer
         try:
-            answer = self.provider.transcription(body['sdp'], trial['profile']['language'])
+            voice = trial['profile']['voice'] if trial['actor'] == 'lumi' else 'cedar'
+            answer = self.provider.realtime(body['sdp'], trial['profile']['language'], trial['actor'], voice)
             with self.lock:
                 self._session(token)
                 self._get(trial['id'])
                 session['ready'] = True
                 return {'session': token, 'expires_at': session['expires_at'],
-                        'sdp': answer['sdp'], 'state': self._public(self.trials[trial['id']])}
+                        'speech_backend': self.speech_backend, 'realtime_model': self.realtime_model,
+                        'sdp': answer['sdp'], 'performance_instructions': answer['performance_instructions'],
+                        'state': self._public(self.trials[trial['id']])}
         except Exception:
             with self.lock:
                 self._stop(session)
@@ -363,6 +411,10 @@ class AuthorVoice:
             identifier = secrets.token_hex(16)
             record = {'id': identifier, 'actor': trial['actor'], 'encounter': trial['encounter'],
                       'user': text.strip(), 'line': '', 'delivery': 'pending',
+                      'performed_line': None, 'speech_match': None,
+                      'speech_backend': self.speech_backend, 'realtime_model': self.realtime_model,
+                      'author_effort': self.author_effort, 'transcription_model': self.transcription_model,
+                      'realtime_effort': self.realtime_effort,
                       'memory_status': 'pending', 'metrics': {'stt_delay_ms': stt_delay},
                       'created_at': time.time()}
             trial['turns'].append(record)
@@ -372,7 +424,7 @@ class AuthorVoice:
             self._save(trial)
             job = {'id': identifier, 'trial': trial['id'], 'session': session,
                    'cancel': threading.Event(), 'start': time.monotonic(), 'result': None,
-                   'audio_done': False, 'audio_bytes': 0, 'seq': 0, 'tts_started': False,
+                   'line_emitted': False,
                    'late_delivery_allowed': False}
             self.jobs[identifier] = job
             self._emit(session, 'user', turn=identifier, text=text.strip())
@@ -391,7 +443,7 @@ class AuthorVoice:
                 continue
             history.append({'id': 'u_' + turn['id'], 'role': 'user', 'content': turn['user']})
             if turn['delivery'] == 'completed':
-                history.append({'id': 'a_' + turn['id'], 'role': 'assistant', 'content': turn['line']})
+                history.append({'id': 'a_' + turn['id'], 'role': 'assistant', 'content': _completed_text(turn)})
             elif turn['delivery'] != 'pending':
                 notices.append({'after_user_id': 'u_' + turn['id'], 'delivery': turn['delivery']})
         current = self._record(trial, job['id'])
@@ -407,15 +459,14 @@ class AuthorVoice:
         with self.lock:
             if not self._alive(job):
                 return
-            _require(not job['tts_started'], 'duplicate_authored_line')
+            _require(not job['line_emitted'], 'duplicate_authored_line')
             trial = copy.deepcopy(self.trials[job['trial']])
             record = self._record(trial, job['id'])
             record['line'] = line
             record['metrics']['line_ready_ms'] = round((time.monotonic() - job['start']) * 1000)
             self._save(trial)
-            job['tts_started'] = True
+            job['line_emitted'] = True
             self._emit(job['session'], 'line', turn=job['id'], text=line, actor=record['actor'])
-            threading.Thread(target=self._speech, args=(copy.deepcopy(trial), job, line), daemon=True).start()
 
     def _generate(self, trial, job):
         try:
@@ -429,11 +480,12 @@ class AuthorVoice:
                     return
                 current = copy.deepcopy(self.trials[job['trial']])
                 record = self._record(current, job['id'])
-                _require(result['data']['line'] == record['line'] and job['tts_started'], 'authored_line_mismatch')
+                _require(result['data']['line'] == record['line'] and job['line_emitted'], 'authored_line_mismatch')
                 # Validate ALL edits before accepting any. No partial memory writes.
                 self._validate_edits(current, job, result['data'])
                 job['result'] = result['data']
                 record['metrics']['author_complete_ms'] = round((time.monotonic() - job['start']) * 1000)
+                record['metrics']['author_first_text_ms'] = _metric(result.get('first_text_ms'))
                 record['metrics']['usage'] = result.get('usage', {})
                 self._commit_if_delivered(current, job)
                 self._save(current)
@@ -453,50 +505,19 @@ class AuthorVoice:
 
     def _commit_if_delivered(self, trial, job):
         record = self._record(trial, job['id'])
-        if job['result'] is None or record['delivery'] != 'completed' or record['memory_status'] != 'pending':
+        if job['result'] is None or record['delivery'] != 'completed':
+            return
+        if record['speech_match'] is not True:
+            record['memory_status'] = 'not_committed_speech_mismatch'
+            trial['active_job'] = None
+            return
+        if record['memory_status'] != 'pending':
             return
         actor, updated, notes = self._validate_edits(trial, job, job['result'])
         trial['actors'][actor], trial['author_notes'] = updated, notes
         record['memory_status'] = 'committed'
         record['metrics']['memory_committed_ms'] = round((time.monotonic() - job['start']) * 1000)
         trial['active_job'] = None
-
-    def _speech(self, trial, job, line):
-        actor = self._record(trial, job['id'])['actor']
-        voice = trial['profile']['voice'] if actor == 'lumi' else 'cedar'
-
-        def chunk(raw):
-            with self.lock:
-                if not self._alive(job):
-                    return
-                _require(isinstance(raw, bytes) and len(raw) <= 4096, 'invalid_audio_chunk')
-                if not raw:
-                    return
-                if job['audio_bytes'] == 0:
-                    current = copy.deepcopy(self.trials[job['trial']])
-                    self._record(current, job['id'])['metrics']['first_audio_received_ms'] = round((time.monotonic() - job['start']) * 1000)
-                    self._save(current)
-                job['audio_bytes'] += len(raw)
-                _require(job['audio_bytes'] <= 4 * 1024 * 1024, 'audio_limit')
-                self._emit(job['session'], 'audio', turn=job['id'], seq=job['seq'], pcm=base64.b64encode(raw).decode('ascii'))
-                job['seq'] += 1
-        try:
-            result = self.provider.speech_stream(line, actor, trial['profile']['language'], voice, chunk, job['cancel'])
-            with self.lock:
-                if not self._alive(job):
-                    return
-                _require(job['audio_bytes'] > 0 and job['audio_bytes'] % 2 == 0, 'invalid_audio')
-                job['audio_done'] = True
-                current = copy.deepcopy(self.trials[job['trial']])
-                record = self._record(current, job['id'])
-                record['metrics'].update(tts_complete_ms=round((time.monotonic() - job['start']) * 1000),
-                                         audio_bytes=job['audio_bytes'], tts_elapsed_ms=result.get('elapsed_ms'))
-                self._save(current)
-                self._emit(job['session'], 'audio_end', turn=job['id'])
-                self._emit(job['session'], 'metrics', turn=job['id'], timings=record['metrics'])
-        except Exception as error:
-            with self.lock:
-                self._fail(job, error)
 
     def _fail(self, job, error):
         if not self._alive(job):
@@ -506,21 +527,26 @@ class AuthorVoice:
         record = self._record(trial, job['id'])
         code = _code(error)
         record['error'] = code
-        # The JSON tail can fail after all PCM has been sent. A browser receipt
-        # already in flight remains a fact about playback, never permission to
-        # apply a rejected proposal. Stop/supersession closes this small window.
-        job['late_delivery_allowed'] = job['audio_done'] and record['delivery'] == 'pending'
+        # Native speech can finish after the author's JSON tail fails. A receipt
+        # remains a browser report about delivery, never permission to apply a
+        # rejected proposal. Stop, interruption, scene change and supersession
+        # close this window even though the provider's speech is outside Python.
+        job['late_delivery_allowed'] = job['line_emitted'] and record['delivery'] == 'pending'
         if record['delivery'] == 'pending':
             record['delivery'] = 'failed'
-        record['memory_status'] = 'not_committed_error'
+        if record['memory_status'] != 'not_committed_speech_mismatch':
+            record['memory_status'] = 'not_committed_error'
         trial['active_job'] = None
         self._save(trial)
         self._emit(job['session'], 'error', turn=job['id'], code=code)
 
     def ack(self, body):
         required = {'session', 'turn', 'status', 'first_audio_ms', 'playback_ms', 'end_to_audio_ms'}
-        _require(set(body) in (required, required | {'audio_gaps'}))
+        _require(required <= set(body) <= required | {'audio_gaps', 'spoken_text'})
         _require(body['status'] in ('completed', 'interrupted'))
+        if 'spoken_text' in body:
+            _require(isinstance(body['spoken_text'], str) and len(body['spoken_text']) <= 2000,
+                     'invalid_spoken_text')
         metrics = {key: _metric(body[key]) for key in ('first_audio_ms', 'playback_ms', 'end_to_audio_ms')}
         if 'audio_gaps' in body:
             _require(type(body['audio_gaps']) is int and 0 <= body['audio_gaps'] <= 5000, 'invalid_metrics')
@@ -533,14 +559,19 @@ class AuthorVoice:
                 current = self.trials.get(job['trial'])
                 if (job['late_delivery_allowed'] and not session['closed'] and current
                         and current['turns'][-1]['id'] == job['id']
-                        and current['actor'] == self._record(current, job['id'])['actor']):
+                        and current['actor'] == self._record(current, job['id'])['actor']
+                        and current['encounter'] == self._record(current, job['id'])['encounter']):
                     trial = copy.deepcopy(current)
                     record = self._record(trial, job['id'])
                     if record['delivery'] == 'failed':
-                        record['delivery'] = body['status']
+                        if body['status'] == 'completed':
+                            self._completed_receipt(record, job, body)
+                        else:
+                            record['delivery'] = 'interrupted'
                         record['metrics'].update(metrics)
                         self._save(trial)
                     job['late_delivery_allowed'] = False
+                    return {'speech_match': record['speech_match']} if body['status'] == 'completed' else {}
                 return {}
             trial = copy.deepcopy(self.trials[job['trial']])
             record = self._record(trial, job['id'])
@@ -550,19 +581,37 @@ class AuthorVoice:
             if body['status'] == 'interrupted':
                 self._cancel(trial)
             else:
-                _require(job['audio_done'], 'audio_not_finished')
-                record['delivery'] = 'completed'
+                self._completed_receipt(record, job, body)
                 self._commit_if_delivered(trial, job)
             self._save(trial)
             self._emit(session, 'metrics', turn=job['id'], timings=record['metrics'])
-            return {}
+            return {'speech_match': record['speech_match']} if body['status'] == 'completed' else {}
+
+    @staticmethod
+    def _completed_receipt(record, job, body):
+        _require(job['line_emitted'], 'authored_line_not_ready')
+        text = body.get('spoken_text')
+        _require(isinstance(text, str) and 0 < len(text.strip()) <= 2000, 'spoken_text_required')
+        # The browser must wait for final transcript, completed response, and
+        # output buffer stopped. These are client reports, not hardware proof
+        # that a listener heard or understood anything. Preserve the authored
+        # proposal so an early receipt cannot change subsequent JSON validation.
+        record['performed_line'] = text
+        record['speech_match'] = _speech_key(text) == _speech_key(record['line'])
+        record['delivery'] = 'completed'
+        if not record['speech_match']:
+            record['memory_status'] = 'not_committed_speech_mismatch'
 
     def interrupt(self, body):
         _require(set(body) == {'session'})
         with self.lock:
             session = self._session(body['session'], True)
+            if session['closed']:
+                return {}  # A delayed old-tab interrupt cannot affect a new session.
             trial = copy.deepcopy(self._get(session['trial']))
             job = self.jobs.get(trial.get('active_job'))
+            if job and job['session'] is not session:
+                return {}
             if job and self._record(trial, job['id'])['delivery'] == 'completed':
                 return {}  # Only private bookkeeping remains; speech cannot interrupt it.
             for previous in self.jobs.values():
@@ -583,7 +632,8 @@ class AuthorVoice:
             trial = copy.deepcopy(trial)
             job = self.jobs.get(trial.get('active_job'))
             # Already played lines may finish their private edits after Stop.
-            if job and self._record(trial, job['id'])['delivery'] != 'completed':
+            if (job and job['session'] is session
+                    and self._record(trial, job['id'])['delivery'] != 'completed'):
                 self._cancel(trial, 'stopped')
                 self._save(trial)
         session['closed'] = True

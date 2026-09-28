@@ -16,7 +16,7 @@ from compare import Handler as GuardedHandler
 from compare_core import CompareError
 from compare_provider import ProviderError, _decode_json
 
-VERSION = 'Primer Author Voice v1.2 (2026-09-27)'
+VERSION = 'Primer Author Realtime v2 (2026-09-28)'
 ROOT = Path(__file__).resolve().parent
 STATIC = {'/': ('author_voice.html', 'text/html; charset=utf-8'),
           '/author_voice.js': ('author_voice.js', 'text/javascript; charset=utf-8'),
@@ -79,7 +79,11 @@ class Handler(GuardedHandler):
             engine = self.server.engine
             if parsed.path == '/api/config' and not parsed.query:
                 self._send(200, {'version': VERSION, 'available': engine.available,
-                    'model': engine.model, 'reasoning': 'medium', 'max_turns': MAX_TURNS,
+                    'model': engine.model, 'reasoning': engine.author_effort,
+                    'author_effort': engine.author_effort, 'realtime_model': engine.realtime_model,
+                    'realtime_effort': engine.realtime_effort,
+                    'transcription_model': engine.transcription_model, 'speech_backend': 'realtime',
+                    'max_turns': MAX_TURNS,
                     'trials': engine.summaries(), 'unreadable_trials': engine.unreadable})
                 return
             query = parse_qs(parsed.query, strict_parsing=True, max_num_fields=3)
@@ -124,12 +128,16 @@ class Handler(GuardedHandler):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=VERSION + '. Adult fictional rehearsal with microphone and streaming speech.')
+    parser = argparse.ArgumentParser(description=VERSION + '. Adult fictional rehearsal with a central author and native Realtime speech.')
     parser.add_argument('--version', action='version', version=VERSION)
     parser.add_argument('--port', type=int, default=0)
     parser.add_argument('--state-dir', default=str(ROOT / 'author-voice-data'))
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--no-api', action='store_true', help='Inspect saved trials without API calls or microphone sessions.')
+    parser.add_argument('--author-effort', choices=('low', 'medium'), default='low',
+                        help='GPT-5.4 reasoning effort: low for the latency trial; medium to compare with the earlier author setting.')
+    parser.add_argument('--transcription-model', choices=('gpt-4o-transcribe', 'gpt-4o-mini-transcribe'),
+                        default='gpt-4o-transcribe', help='Model for the transcript sent to the central author.')
     args = parser.parse_args(argv)
     if not 0 <= args.port <= 65535:
         parser.error('port must be between 0 and 65535')
@@ -148,7 +156,8 @@ def main(argv=None):
             return 2
     engine = None
     try:
-        engine = AuthorVoice(args.state_dir, key)
+        engine = AuthorVoice(args.state_dir, key, author_effort=args.author_effort,
+                            transcription_model=args.transcription_model)
         server = Server(engine, secrets.token_urlsafe(32), args.port)
     except (OSError, ProviderError):
         if engine:

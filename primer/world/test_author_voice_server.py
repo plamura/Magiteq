@@ -50,6 +50,13 @@ class VoiceHTTPTests(unittest.TestCase):
         self.assertEqual(self.call('GET', '/api/config', headers={'Host': 'evil.example'})[0], 403)
         self.assertEqual(self.call('GET', '/api/config', headers={'Origin': 'https://evil.example'})[0], 403)
         self.assertEqual(self.call('GET', '/author_voice_core.py')[0], 404)
+        status, _, raw = self.call('GET', '/api/config')
+        self.assertEqual(status, 200)
+        config = json.loads(raw)
+        self.assertEqual(config['speech_backend'], 'realtime')
+        self.assertEqual(config['realtime_model'], 'gpt-realtime-2.1')
+        self.assertEqual(config['realtime_effort'], 'minimal')
+        self.assertEqual(config['author_effort'], self.engine.author_effort)
 
     def test_strict_json_body_and_local_routes(self):
         self.assertEqual(self.call('POST', '/api/new', raw='{"age":9,"age":10}')[0], 400)
@@ -65,17 +72,25 @@ class VoiceHTTPTests(unittest.TestCase):
         trial = json.loads(raw)['state']['id']
         _, _, raw = self.call('POST', '/api/start', dict(trial=trial, sdp='v=0\r\n',
                                                    adult=True, fictional=True, retain=True, start_id='http-start'))
-        session = json.loads(raw)['session']
+        started = json.loads(raw)
+        self.assertEqual(started['performance_instructions'],
+                         'Speak the authored line with warmth and curiosity.')
+        session = started['session']
         _, _, raw = self.call('POST', '/api/turn', dict(session=session, request_id='hello',
                                                      text='Sto inventando una vela.', stt_delay_ms=30))
         turn = json.loads(raw)['turn']
-        wait_for(lambda: self.engine.jobs[turn]['audio_done'])
+        wait_for(lambda: self.engine.jobs[turn]['line_emitted'])
         status, _, raw = self.call('GET', '/api/events?session=' + session + '&after=0')
         self.assertEqual(status, 200)
         events = json.loads(raw)['events']
-        self.assertIn('audio_end', [e['type'] for e in events])
-        self.assertEqual(self.call('POST', '/api/ack', dict(session=session, turn=turn,
-            status='completed', first_audio_ms=200, playback_ms=500, end_to_audio_ms=280))[0], 200)
+        self.assertIn('line', [e['type'] for e in events])
+        self.assertFalse({'audio', 'audio_end'} & {e['type'] for e in events})
+        line = next(e['text'] for e in events if e['type'] == 'line')
+        status, _, raw = self.call('POST', '/api/ack', dict(session=session, turn=turn,
+            status='completed', first_audio_ms=200, playback_ms=500, end_to_audio_ms=280,
+            spoken_text=line))
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw)['speech_match'])
         self.provider.tail.set()
         wait_for(lambda: self.engine.report(trial)['turns'][0]['memory_status'] == 'committed')
         status, _, raw = self.call('GET', '/api/report?trial=' + trial)
