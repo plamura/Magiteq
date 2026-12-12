@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Primer · La voce dell'autore</title>
+  <link rel="stylesheet" href="/author_voice.css">
+  <script defer src="/author_voice.js"></script>
+</head>
+<body>
+<div class="page">
+  <header><a class="brand" href="/">primer<span>MAGITEQ · STUDIO</span></a><label class="language"><span data-i18n="language">Lingua</span><select id="language"><option value="it">Italiano</option><option value="en">English</option></select></label></header>
+  <main>
+    <div class="intro"><p class="eyebrow" data-i18n="eyebrow">IL LABORATORIO DELLA VOCE</p><h1 data-i18n="title">Una voce. Un incontro.</h1><p class="lede" data-i18n="lede">L'autore scrive, il Mago e Lumi prendono la parola. Proviamo il ritmo di una conversazione che ricorda.</p></div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section id="setup" class="panel" aria-labelledby="setup-title">
+      <h2 id="setup-title" data-i18n="setupTitle">Chi interpreti oggi?</h2>
+      <p class="fine" data-i18n="setupHint">Questa prova è per un adulto che interpreta un personaggio immaginario di 7–11 anni.</p>
+      <form id="setup-form">
+        <div class="fields">
+          <label><span data-i18n="nickname">Nome di fantasia</span><input id="nickname" required maxlength="40" autocomplete="off"></label>
+          <label><span data-i18n="age">Età del personaggio</span><select id="age"><option>7</option><option>8</option><option selected>9</option><option>10</option><option>11</option></select></label>
+          <label><span data-i18n="gender">Personaggio e Lumi</span><select id="gender"><option value="girl" data-i18n="girl">Bambina</option><option value="boy" data-i18n="boy">Bambino</option><option value="neutral" data-i18n="neutral">Neutro</option></select></label>
+          <label><span data-i18n="voice">Voce di Lumi</span><select id="voice"><option value="marin">Marin</option><option value="cedar">Cedar</option></select></label>
+        </div>
+        <button id="create" class="primary" type="submit" data-i18n="create">Prepara l'incontro</button>
+      </form>
+      <div id="saved" class="saved" hidden><label for="saved-trial" data-i18n="resumeLabel">Oppure riprendi una prova salvata</label><div class="inline"><select id="saved-trial"></select><button id="resume" type="button" data-i18n="resume">Riprendi</button></div></div>
+    </section>
+    <section id="permissions" class="permissions panel" aria-labelledby="permissions-title">
+      <h2 id="permissions-title" data-i18n="permissionsTitle">Prima di iniziare</h2>
+      <label class="check"><input id="adult" type="checkbox"><span data-i18n="adult">Sono adulto/a e svolgo io questa prova.</span></label>
+      <label class="check"><input id="fictional" type="checkbox"><span data-i18n="fictional">Uso solo personaggi e situazioni immaginari, senza dati di bambini reali.</span></label>
+      <label class="check"><input id="retain" type="checkbox"><span data-i18n="retain">Accetto di salvare sul mio computer trascrizioni, memorie e tempi della prova, fino alla loro eliminazione.</span></label>
+      <p class="fine" data-i18n="dataNote">Microfono, parole e contesto sono inviati a OpenAI e comportano costi API. Le voci sono generate dall'AI. Questa prova non attiva la conservazione zero dei dati presso il fornitore.</p>
+    </section>
+    <section id="trial" hidden aria-labelledby="scene-title">
+      <div class="room panel">
+        <div class="room-top"><p id="trial-meta" class="fine"></p><span id="timer" class="timer">5:00</span></div>
+        <div id="presence" class="presence" aria-hidden="true"><span></span></div>
+        <p id="place" class="eyebrow"></p><h2 id="scene-title"></h2><p id="voice-state" class="voice-state" role="status" aria-live="polite"></p>
+        <div class="voice-actions"><button id="start" class="primary" type="button" data-i18n="start">Inizia a parlare</button><button id="stop" class="stop" type="button" data-i18n="stop" disabled>Termina</button><button id="mute" type="button" aria-pressed="false" data-i18n="mute" disabled>Spegni il microfono</button></div>
+        <button id="enable-audio" class="primary" type="button" hidden data-i18n="enable_audio">Attiva l’audio</button>
+        <label class="noise-toggle check"><input id="noisy" type="checkbox"><span data-i18n="noisy">Sono in un posto rumoroso: tengo premuto per parlare</span></label>
+        <button id="talk" class="talk" type="button" hidden disabled data-i18n="hold">Tieni premuto per parlare</button>
+        <p id="mic-note" class="fine"></p>
+        <div id="live-caption" class="caption" hidden><p id="caption-label" class="eyebrow"></p><p id="caption-text" class="spoken"></p><p id="caption-delivery" class="fine"></p></div>
+      </div>
+      <details class="panel"><summary data-i18n="startup_details">Diagnostica dell’avvio · senza audio o trascrizioni</summary><pre id="startup-diagnostic" data-i18n="startup_empty">La diagnostica apparirà al prossimo avvio.</pre></details>
+      <div class="scene-actions panel"><p id="scene-help" class="fine"></p><div class="actions"><button id="introduce" type="button" data-i18n="introduce">Visita Lumi</button><button id="return" type="button" data-i18n="return">Un nuovo incontro</button></div></div>
+      <section class="panel measures" aria-labelledby="metrics-title"><h2 id="metrics-title" data-i18n="metricsTitle">Il ritmo dell'ultimo scambio</h2><dl id="metrics"></dl><p class="fine" data-i18n="metricsNote">I tempi dalla pausa rilevata escludono i 700 ms di silenzio necessari a rilevarla e il precedente ritardo di rete. L’avvio della riproduzione è una stima tecnica: non dimostra che una frase sia stata ascoltata.</p></section>
+      <details class="panel"><summary data-i18n="transcriptTitle">Parole e continuità</summary><p class="fine" data-i18n="transcriptNote">Una frase scritta dall'autore può essere interrotta prima di finire. Le etichette distinguono trascrizione e riproduzione.</p><div id="transcript"></div></details>
+      <div class="actions footer-actions"><button id="export" type="button" data-i18n="export">Scarica il resoconto JSON</button><button id="refresh" type="button" data-i18n="refresh">Aggiorna lo stato</button><button id="new-trial" type="button" data-i18n="newTrial">Un'altra prova</button></div>
+      <div class="delete-row"><button id="delete" class="quiet danger" type="button" data-i18n="delete">Elimina questa prova dal computer</button><div id="delete-confirm" class="panel" hidden><p data-i18n="deleteWarning">Elimina trascrizioni e memorie locali di questa prova. Eventuali esportazioni e dati presso il fornitore non vengono eliminati.</p><div class="actions"><button id="delete-yes" class="danger" type="button" data-i18n="deleteYes">Sì, elimina</button><button id="delete-no" type="button" data-i18n="keep">Conserva</button></div></div></div>
+    </section>
+  </main>
+  <footer><p data-i18n="footer">Magiteq · Prova narrativa adulta · Massimo 5 minuti per sessione</p><p id="version"></p></footer>
+</div>
+</body>
+</html>

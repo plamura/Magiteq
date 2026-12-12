@@ -1,3 +1,46 @@
+# Latest: Primer Author Realtime v2 (2026-09-28)
+
+Native **gpt-realtime-2.1 audio is restored**. The central author still writes
+dialogue and proposes evolving memory; Realtime performs each approved line
+over WebRTC. This launcher makes no TTS calls and has no TTS fallback.
+
+Extract `primer-author-realtime-v2.zip`, open a terminal in its folder, and run:
+
+```sh
+python3 author_voice.py --port 0 --state-dir ./author-voice-data
+```
+
+To keep Author Voice v1/v1.1/v1.2 trials, stop the old program, copy its
+`author-voice-data` folder into the new folder, then start and choose **Resume**.
+Keep the old folder as a backup. The API key is requested privately in the
+terminal unless `OPENAI_API_KEY` is set.
+
+The author now defaults to GPT-5.4/**low** reasoning for a latency experiment;
+add `--author-effort medium` to compare with its earlier reasoning setting.
+The transcriber defaults to `gpt-4o-transcribe`; the performer uses
+`gpt-realtime-2.1`/minimal. Settings are reported explicitly.
+
+The Mago receives stronger direction to notice the particular visitor, contribute
+humor and ideas, and find an earned reason to introduce Lumi. Lumi's direction
+asks for age-appropriate directness and depth. Souls and learned state are preserved.
+
+Memory commits require a validated author response, completed native output and
+matching spoken words. Actual completed speech is retained separately from the
+author's proposal. Interrupted replies cannot become completed history.
+Startup readiness, native cancellation, resumed-session isolation and browser
+timer handling have synthetic regressions.
+
+Read [START_HERE.txt](START_HERE.txt) for the bilingual guide,
+[AUTHOR_VOICE.md](AUTHOR_VOICE.md) for technical behavior and limits, and
+[AUTHOR_VOICE_LISTENING.md](AUTHOR_VOICE_LISTENING.md) for illustrative exchanges.
+`--version` identifies this build; `--no-api` inspects saved trials offline.
+
+This remains an adult playing a fictional child aged 7–11. Existing older
+`start.py` voice and A/B programs remain separate. No live API, physical audio
+or rendered browser test was possible here; listening must establish voice
+quality, literary quality and real latency. The central author's waiting time
+remains part of each reply. Usage limits are not a euro spending cap.
+
 # Latest: Primer Author Comparison v1.2 (2026-09-25)
 
 The new, separate experiment compares the current actor/editor design adapted to
