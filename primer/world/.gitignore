@@ -10,3 +10,10 @@ local-data/
 *.sqlite3
 **/characters/
 story-rehearsal/
+author-comparison*/
+primer-comparison-*.json
+
+# Author voice rehearsal: local transcripts, notes, timings and quota counters.
+author-voice-data*/
+primer-author-voice-*.json
+author_voice_usage.json

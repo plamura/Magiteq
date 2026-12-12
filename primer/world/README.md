@@ -1,7 +1,88 @@
-# Latest: Primer Mago v2 (2026-09-24)
+# Latest: Primer Author Realtime v2 (2026-09-28)
+
+Native **gpt-realtime-2.1 audio is restored**. The central author still writes
+dialogue and proposes evolving memory; Realtime performs each approved line
+over WebRTC. This launcher makes no TTS calls and has no TTS fallback.
+
+Extract `primer-author-realtime-v2.zip`, open a terminal in its folder, and run:
+
+```sh
+python3 author_voice.py --port 0 --state-dir ./author-voice-data
+```
+
+To keep Author Voice v1/v1.1/v1.2 trials, stop the old program, copy its
+`author-voice-data` folder into the new folder, then start and choose **Resume**.
+Keep the old folder as a backup. The API key is requested privately in the
+terminal unless `OPENAI_API_KEY` is set.
+
+The author now defaults to GPT-5.4/**low** reasoning for a latency experiment;
+add `--author-effort medium` to compare with its earlier reasoning setting.
+The transcriber defaults to `gpt-4o-transcribe`; the performer uses
+`gpt-realtime-2.1`/minimal. Settings are reported explicitly.
+
+The Mago receives stronger direction to notice the particular visitor, contribute
+humor and ideas, and find an earned reason to introduce Lumi. Lumi's direction
+asks for age-appropriate directness and depth. Souls and learned state are preserved.
+
+Memory commits require a validated author response, completed native output and
+matching spoken words. Actual completed speech is retained separately from the
+author's proposal. Interrupted replies cannot become completed history.
+Startup readiness, native cancellation, resumed-session isolation and browser
+timer handling have synthetic regressions.
+
+Read [START_HERE.txt](START_HERE.txt) for the bilingual guide,
+[AUTHOR_VOICE.md](AUTHOR_VOICE.md) for technical behavior and limits, and
+[AUTHOR_VOICE_LISTENING.md](AUTHOR_VOICE_LISTENING.md) for illustrative exchanges.
+`--version` identifies this build; `--no-api` inspects saved trials offline.
+
+This remains an adult playing a fictional child aged 7–11. Existing older
+`start.py` voice and A/B programs remain separate. No live API, physical audio
+or rendered browser test was possible here; listening must establish voice
+quality, literary quality and real latency. The central author's waiting time
+remains part of each reply. Usage limits are not a euro spending cap.
+
+# Latest: Primer Author Comparison v1.2 (2026-09-25)
+
+The new, separate experiment compares the current actor/editor design adapted to
+text with a central literary author. Both use GPT-5.4 with medium reasoning,
+identical founding characters, independent evolving memories, and anonymous A/B
+labels until you finish rating. This is an adult performing a fictional child
+aged 7–11; it does not import existing companion profiles.
+
+Extract `primer-author-comparison-v1.2.zip`, open a terminal in its folder, and run:
+
+```sh
+python3 compare.py --port 0 --state-dir ./author-comparison
+```
+
+Read **START_HERE.txt** for the short bilingual guide and
+[AUTHOR_COMPARISON.md](AUTHOR_COMPARISON.md) for the protocol, costs and limitations.
+`python3 compare.py --version` identifies this experiment. `--no-api` opens a
+preview or lets you inspect saved trials without requesting a key.
+
+Version 1.2 explains why **Reveal architectures** is disabled, shows the saved-rating
+count, and provides explicit Keep/Discard controls for any pending exchange beside
+Reveal. **Refresh status** reads the saved trial without generating dialogue.
+A/B assignments remain fixed throughout a saved trial, including Mago and Lumi.
+
+Version 1.1 placed **Meet Lumi · A and B** beside the message box, explains when
+the transition is blocked, and identifies the active character after the switch.
+To resume a v1 or v1.1 trial, copy the `author-comparison` data folder from your old program
+folder into the new `primer-author-comparison-v1.2` folder before launching.
+
+The original voice program and its launch command remain available below. The
+new experiment uses typed input and optional speech after rating; it does not
+replace the live voice experience or establish which architecture is better.
+
+Verification for v1.2: 22 comparison Python tests and the mocked comparison UI
+check passed. The v1.1 baseline passed 120 Python tests and five JavaScript checks. Development verification uses mocked providers and
+browser behaviour; live dialogue and listening are assessed in the adult rehearsal.
+See the protocol for the exact commands and review limits.
+
+# Existing voice prototype: Primer Mago v2 (2026-09-24)
 
 Read **START_HERE.txt** for the current launch command and **STORY_REHEARSAL.md** for
-voice fixes, richer character state, preserved-memory migration and costs. The download
+voice fixes, richer character state, preserved-memory migration and costs. The earlier voice-only download
 extracts to `primer-mago-v2` to distinguish it from older `primer-world` packages.
 Use `python3 start.py --version` to identify this build.
 
